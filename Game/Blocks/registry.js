@@ -5,7 +5,7 @@ const asset = path => new URL(path, import.meta.url);
 
 export const BLOCKS = Object.freeze([
   {
-    numericId: 1,
+    numericId: 1, breakSeconds: 0.75,
     id: "grass",
     name: "Grass Block",
     solid: true,
@@ -16,21 +16,21 @@ export const BLOCKS = Object.freeze([
     },
   },
   {
-    numericId: 2,
+    numericId: 2, breakSeconds: 0.65,
     id: "dirt",
     name: "Dirt",
     solid: true,
     textures: { all: asset("./Dirt/texture.svg") },
   },
   {
-    numericId: 3,
+    numericId: 3, breakSeconds: 5,
     id: "stone",
     name: "Stone",
     solid: true,
     textures: { all: asset("./Stone/texture.svg") },
   },
   {
-    numericId: 4,
+    numericId: 4, breakSeconds: 2.5,
     id: "wood",
     name: "Wood Log",
     solid: true,
@@ -40,7 +40,7 @@ export const BLOCKS = Object.freeze([
       bottom: asset("./Wood/top.svg?v=49"),
     },
   },
-  { numericId: 5, id: "leaves", name: "Oak Leaves", solid: true, cutout: true, textures: { all: asset("./Leaves/texture.svg?v=45") } },
+  { numericId: 5, breakSeconds: 0.25, id: "leaves", name: "Oak Leaves", solid: true, cutout: true, textures: { all: asset("./Leaves/texture.svg?v=45") } },
 ]);
 
 export const blockRegistry = Object.freeze(Object.fromEntries(BLOCKS.map(block => [block.id, block])));
