@@ -1,5 +1,58 @@
-export const blocks={grass:{top:new URL("./Grass/top.svg",import.meta.url),side:new URL("./Grass/side.svg",import.meta.url),bottom:new URL("./Dirt/texture.svg",import.meta.url)},dirt:{all:new URL("./Dirt/texture.svg",import.meta.url)},stone:{all:new URL("./Stone/texture.svg",import.meta.url)},wood:{top:new URL("./Wood/top.svg",import.meta.url),side:new URL("./Wood/side.svg",import.meta.url)}};
-export async function blockCanvas(url){const img=new Image();img.src=url.href;await img.decode();const canvas=document.createElement("canvas");canvas.width=canvas.height=16;canvas.getContext("2d").drawImage(img,0,0,16,16);return canvas;}
-export const blockRegistry=Object.freeze(Object.fromEntries(Object.entries(blocks).map(([id,textures])=>[id,Object.freeze({id,name:({grass:"Grass Block",dirt:"Dirt",stone:"Stone",wood:"Wood Log"})[id],solid:true,textures:Object.freeze(textures)})])));
-export const getBlock=id=>blockRegistry[id]??null;
-export const listBlocks=()=>Object.values(blockRegistry);
+// Project Craft — Block Registry
+// Numeric IDs are permanent. Never reuse an ID from a removed block.
+// 0 is reserved for air.
+const asset = path => new URL(path, import.meta.url);
+
+export const BLOCKS = Object.freeze([
+  {
+    numericId: 1,
+    id: "grass",
+    name: "Grass Block",
+    solid: true,
+    textures: {
+      top: asset("./Grass/top.svg"),
+      side: asset("./Grass/side.svg"),
+      bottom: asset("./Dirt/texture.svg"),
+    },
+  },
+  {
+    numericId: 2,
+    id: "dirt",
+    name: "Dirt",
+    solid: true,
+    textures: { all: asset("./Dirt/texture.svg") },
+  },
+  {
+    numericId: 3,
+    id: "stone",
+    name: "Stone",
+    solid: true,
+    textures: { all: asset("./Stone/texture.svg") },
+  },
+  {
+    numericId: 4,
+    id: "wood",
+    name: "Wood Log",
+    solid: true,
+    textures: {
+      top: asset("./Wood/top.svg"),
+      side: asset("./Wood/side.svg"),
+      bottom: asset("./Wood/top.svg"),
+    },
+  },
+]);
+
+export const blockRegistry = Object.freeze(Object.fromEntries(BLOCKS.map(block => [block.id, block])));
+export const blocks = Object.freeze(Object.fromEntries(BLOCKS.map(block => [block.id, block.textures])));
+export const getBlock = id => BLOCKS.find(block => block.id === id || block.numericId === id) ?? null;
+export const listBlocks = () => [...BLOCKS];
+
+export async function blockCanvas(url) {
+  const img = new Image();
+  img.src = url.href;
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 16;
+  canvas.getContext("2d").drawImage(img, 0, 0, 16, 16);
+  return canvas;
+}

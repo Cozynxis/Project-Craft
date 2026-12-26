@@ -1,4 +1,10 @@
-// Register mob definitions here when mobs are implemented.
-export const mobRegistry = Object.freeze({});
-export const getMob = id => mobRegistry[id] ?? null;
-export const listMobs = () => Object.values(mobRegistry);
+// Project Craft — Mobs Registry
+// IDs start at 1 within this category. Never reuse removed IDs.
+// Entries: { numericId, id, name, ...properties }
+export const MOBS = Object.freeze([
+  // Future mob definitions go here.
+]);
+
+export const mobRegistry = Object.freeze(Object.fromEntries(MOBS.map(entry => [entry.id, entry])));
+export const getMob = id => MOBS.find(entry => entry.id === id || entry.numericId === id) ?? null;
+export const listMobs = () => [...MOBS];
