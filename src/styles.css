@@ -114,3 +114,5 @@
 .menu-version,.menu-credit{position:absolute;bottom:12px;color:#ddd;font:14px monospace;text-shadow:2px 2px #000;z-index:2}
 .menu-version{left:12px}.menu-credit{right:12px}
 .is-next #replay{display:none}
+
+.craft-logo{margin:0 auto;width:min(100%,760px);line-height:0;transform:none;text-shadow:none;-webkit-text-stroke:0}.craft-logo img{display:block;width:100%;height:auto;mix-blend-mode:screen;filter:drop-shadow(0 5px 5px #0008)}.edition-logo{width:min(43%,320px);margin:-1.5% auto 0}.craft-brand{isolation:isolate}
