@@ -71,26 +71,28 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const savedPosition=config.player?.position;
  const validPosition=Array.isArray(savedPosition)&&savedPosition.length===3&&savedPosition.every(Number.isFinite)&&Math.abs(savedPosition[0])<1e8&&Math.abs(savedPosition[2])<1e8;
  const spawnX=validPosition?savedPosition[0]:.5,spawnZ=validPosition?savedPosition[2]:.5;
- const initial=positions(chunkCoord(spawnX),chunkCoord(spawnZ),distance);
- for(let i=0;i<initial.length;i++){await load(...initial[i]);onProgress((i+1)/initial.length*.65);await new Promise(r=>requestAnimationFrame(r));}
- let built=0;for(const c of chunks.values()){rebuild(c);dirtyMeshes.delete(key(c.cx,c.cz));onProgress(.65+(++built/chunks.size)*.35);await new Promise(r=>requestAnimationFrame(r));}
+ const initial=positions(chunkCoord(spawnX),chunkCoord(spawnZ),distance+1);
+ let sliceStart=performance.now();
+ async function yieldLoading(){if(performance.now()-sliceStart>=10){await new Promise(r=>requestAnimationFrame(r));sliceStart=performance.now();}}
+ for(let i=0;i<initial.length;i+=4){await Promise.all(initial.slice(i,i+4).map(([x,z])=>load(x,z)));onProgress(Math.min(1,(i+4)/initial.length)*.65);await yieldLoading();}
+ let built=0;for(const c of chunks.values()){rebuild(c);dirtyMeshes.delete(key(c.cx,c.cz));onProgress(.65+(++built/chunks.size)*.35);await yieldLoading();}
  let streamCenter="",loadQueue=[];
  let nextStream=0;
  function stream(now){
   if(streamStopped||now<nextStream)return;
   const cx=chunkCoord(camera.position.x),cz=chunkCoord(camera.position.z),center=key(cx,cz)+":"+distance;
   if(streamCenter!==center){
-   streamCenter=center;loadQueue=positions(cx,cz,distance).filter(([x,z])=>!chunks.has(key(x,z)));streamError=null;
+   streamCenter=center;loadQueue=positions(cx,cz,distance+1).filter(([x,z])=>!chunks.has(key(x,z)));streamError=null;
   }
   // Keep a small buffer to avoid unloading/reloading at chunk borders.
-  for(const [k,c] of chunks)if(Math.max(Math.abs(c.cx-cx),Math.abs(c.cz-cz))>distance+1&&c.saved===c.revision){removeMesh(c);chunks.delete(k);dirtyMeshes.delete(k);mark(c.cx,c.cz);break;}
+  for(const [k,c] of chunks)if(Math.max(Math.abs(c.cx-cx),Math.abs(c.cz-cz))>distance+2&&c.saved===c.revision){removeMesh(c);chunks.delete(k);dirtyMeshes.delete(k);mark(c.cx,c.cz);break;}
   if(dirtyMeshes.size){
    let nearest=null,best=Infinity;
    for(const k of dirtyMeshes){const c=chunks.get(k);if(!c){dirtyMeshes.delete(k);continue;}const d=Math.hypot(c.cx-cx,c.cz-cz)+(c.mesh?2:0);if(d<best){best=d;nearest=k;}}
-   if(nearest!==null){dirtyMeshes.delete(nearest);rebuild(chunks.get(nearest));nextStream=now+12;return;}
+   if(nearest!==null){dirtyMeshes.delete(nearest);rebuild(chunks.get(nearest));nextStream=now+8;return;}
   }
   if(!loading&&!streamError&&loadQueue.length){
-   const coords=loadQueue.shift();loading=true;nextStream=now+24;
+   const coords=loadQueue.shift();loading=true;nextStream=now+12;
    load(...coords).catch(error=>{streamError=error;document.getElementById("save-error").textContent="Chunk load failed: "+error.message;}).finally(()=>{loading=false;});
   }
  }
@@ -114,7 +116,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  function safeSpawn(){let y=HEIGHT;while(y>0&&!blockAt(Math.floor(spawnX),y-1,Math.floor(spawnZ)))y--;camera.position.set(spawnX,y+EYE,spawnZ);while(collides(camera.position,solid)&&camera.position.y<HEIGHT+EYE+2)camera.position.y+=1;}
  safeSpawn();if(validPosition){camera.position.fromArray(savedPosition);if(camera.position.y<1||camera.position.y>HEIGHT+100||collides(camera.position,solid))safeSpawn();yaw=Number(config.player.yaw)||0;pitch=Number(config.player.pitch)||0;}
  camera.rotation.set(pitch,yaw,0);camera.updateMatrixWorld(true);
- function resize(){distance=renderDistance(window.craftSettings?.renderDistance);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*(window.craftSettings?.resolution??100)/100);const far=distance*SIZE;scene.fog=window.craftSettings?.fog===false?null:new THREE.Fog(0x89b8e8,far*.56,far);camera.far=(distance+2)*SIZE*1.5;const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+ function resize(){distance=renderDistance(window.craftSettings?.renderDistance);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*(window.craftSettings?.resolution??100)/100);const far=distance*SIZE;scene.fog=window.craftSettings?.fog===false?null:new THREE.Fog(0x89b8e8,far*.76,far);camera.far=(distance+3)*SIZE*1.5;const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
  function down(e){if(!active||document.pointerLockElement!==canvas)return;if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","ControlLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
  function up(e){keys.delete(e.code);}
  function look(e){if(document.pointerLockElement!==canvas)return;const sensitivity=(window.craftSettings?.sensitivity??100)/100;yaw-=e.movementX*.002*sensitivity;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002*sensitivity*(window.craftSettings?.invertY?-1:1),-1.55,1.55);camera.rotation.set(pitch,yaw,0);}
