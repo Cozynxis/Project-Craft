@@ -44,9 +44,9 @@ export function createGenerator(seedText,version=2){
   }
   // One candidate per 12-block cell; inspect neighboring cells for cross-chunk crowns.
   for(let gz=Math.floor((cz*SIZE-4)/12);gz<=Math.floor((cz*SIZE+SIZE+3)/12);gz++)for(let gx=Math.floor((cx*SIZE-4)/12);gx<=Math.floor((cx*SIZE+SIZE+3)/12);gx++){
-   if(hash(gx,gz,901)>.30)continue;
+   if(hash(gx,gz,901)>.55)continue;
    const wx=gx*12+3+Math.floor(hash(gx,gz,902)*6),wz=gz*12+3+Math.floor(hash(gx,gz,903)*6),h=height(wx,wz);
-   if(legacy(wx,wz)||h>65||Math.abs(height(wx+2,wz)-h)>2||Math.abs(height(wx,wz+2)-h)>2)continue;
+   if(h>HEIGHT-10||Math.abs(height(wx+2,wz)-h)>4||Math.abs(height(wx,wz+2)-h)>4)continue;
    const tall=4+Math.floor(hash(gx,gz,904)*4),radius=2+Math.floor(hash(gx,gz,905)*2);
    function put(x,y,z,id){const lx=x-cx*SIZE,lz=z-cz*SIZE;if(lx<0||lx>=SIZE||lz<0||lz>=SIZE||y<0||y>=HEIGHT)return;const i=index(lx,y,lz);if(voxels[i]===0||(id===4&&voxels[i]===5))voxels[i]=id;}
    for(let y=-2;y<=1;y++){const rr=y===1?1:y===-2?radius-1:radius;for(let dz=-rr;dz<=rr;dz++)for(let dx=-rr;dx<=rr;dx++){if(Math.abs(dx)+Math.abs(dz)>rr*1.6||hash(wx+dx,wz+dz,906+y)<.10)continue;put(wx+dx,h+tall-1+y,wz+dz,5);}}

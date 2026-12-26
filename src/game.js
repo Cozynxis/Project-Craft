@@ -1,7 +1,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js";
-import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js";
-import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js";
+import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=43";
+import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js?v=43";
 export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x89b8e8);scene.fog=new THREE.Fog(0x89b8e8,35,85);

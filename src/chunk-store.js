@@ -22,14 +22,14 @@ export async function readChunk(db,id,k){
  return new Map(await request(tx.objectStore("chunks").get([id,k]))||[]);
 }
 export async function writeChunk(db,id,k,edits){
- const tx=db.transaction("chunks","readwrite"),end=done(tx),store=tx.objectStore("chunks");
- if(edits.size)store.put([...edits],[id,k]);else store.delete([id,k]);
+ const tx=db.transaction(["chunks","migrations"],"readwrite"),end=done(tx),store=tx.objectStore("chunks");
+ const marker=tx.objectStore("migrations").get(id);marker.onsuccess=()=>{if(marker.result==="deleted")return;if(edits.size)store.put([...edits],[id,k]);else store.delete([id,k]);};
  return end;
 }
 export async function deleteWorldChunks(id){
  const db=await openChunkDB();
  try{
   const tx=db.transaction(["chunks","migrations"],"readwrite"),end=done(tx);
-  tx.objectStore("chunks").delete(IDBKeyRange.bound([id],[id,[]],false,true));tx.objectStore("migrations").delete(id);await end;
+  tx.objectStore("chunks").delete(IDBKeyRange.bound([id],[id,[]],false,true));tx.objectStore("migrations").put("deleted",id);await end;
  }finally{db.close();}
 }
