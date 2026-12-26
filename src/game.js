@@ -1,4 +1,4 @@
-import {createCharacter} from "./Player/Character.js?v=79";
+import {createCharacter} from "./Player/Character.js?v=80";
 import {createInventory} from "./Inventory/Inventory.js?v=78";
 import {createItemDrops} from "./Inventory/ItemDrops.js?v=77";
 import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=74";
@@ -194,7 +194,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    if(held&&target&&creative){breaking+=dt;crack.visible=false;if(breaking>=.12){breaking=0;edit(false);}}else if(held&&target){breaking+=dt/((blockInfo(blockAt(target.p.x,target.p.y,target.p.z))?.breakSeconds??.75));crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
    updateDebris(dt);updateDrops(dt);
   }
-  character.update(dt,{yaw,pitch,moving:document.pointerLockElement===canvas&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),sprint:keys.has("ControlLeft"),flying,grounded,mining:held,id:slots[selectedSlot]?.id||0});
+  character.update(dt,{yaw,pitch,moving:document.pointerLockElement===canvas&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),sprint:keys.has("ControlLeft"),flying,grounded,verticalSpeed:vy,mining:held,id:slots[selectedSlot]?.id||0});
   hand.updateHand(dt,{grounded,held,id:slots[selectedSlot]?.id||0});
   const prefs=window.craftSettings||{},limit=prefs.fps??60,interval=1000/Math.max(1,limit);
   if(limit>=240||now-lastRender>=interval-0.5){renderer.render(scene,character.renderCamera(dt));if(character.isFirstPerson())hand.renderHand();lastRender=(limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}updateHUD(now);stream(now);scheduleFrame();
