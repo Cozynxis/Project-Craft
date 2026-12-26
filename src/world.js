@@ -5,7 +5,7 @@ export const key=(cx,cz)=>cx+","+cz;
 export const chunkCoord=n=>Math.floor(n/SIZE);
 export const local=n=>((n%SIZE)+SIZE)%SIZE;
 export const index=(x,y,z)=>x+SIZE*(z+SIZE*y);
-export const renderDistance=n=>Math.max(2,Math.min(6,Math.round(Number(n)||3)));
+export const renderDistance=n=>Math.max(2,Math.min(8,Math.round(Number(n)||3)));
 const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>t*t*(3-2*t);
 export function createGenerator(seedText,version=2){

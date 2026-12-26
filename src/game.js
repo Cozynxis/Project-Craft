@@ -1,6 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=49";
-import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=50";
+import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=53";
 import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js?v=43";
 export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -75,18 +75,22 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  for(let i=0;i<initial.length;i++){await load(...initial[i]);onProgress((i+1)/initial.length*.65);await new Promise(r=>requestAnimationFrame(r));}
  let built=0;for(const c of chunks.values()){rebuild(c);dirtyMeshes.delete(key(c.cx,c.cz));onProgress(.65+(++built/chunks.size)*.35);await new Promise(r=>requestAnimationFrame(r));}
  let streamCenter="",loadQueue=[];
- function stream(){
-  if(streamStopped)return;
+ let nextStream=0;
+ function stream(now){
+  if(streamStopped||now<nextStream)return;
   const cx=chunkCoord(camera.position.x),cz=chunkCoord(camera.position.z),center=key(cx,cz)+":"+distance;
   if(streamCenter!==center){
    streamCenter=center;loadQueue=positions(cx,cz,distance).filter(([x,z])=>!chunks.has(key(x,z)));streamError=null;
-   for(const [k,c] of chunks)if(Math.max(Math.abs(c.cx-cx),Math.abs(c.cz-cz))>distance&&c.saved===c.revision){removeMesh(c);chunks.delete(k);dirtyMeshes.delete(k);mark(c.cx,c.cz);}
   }
-  // Release chunks which were waiting for an outstanding write.
-  for(const [k,c] of chunks)if(Math.max(Math.abs(c.cx-cx),Math.abs(c.cz-cz))>distance&&c.saved===c.revision){removeMesh(c);chunks.delete(k);dirtyMeshes.delete(k);mark(c.cx,c.cz);}
-  if(dirtyMeshes.size){const k=dirtyMeshes.values().next().value;dirtyMeshes.delete(k);const c=chunks.get(k);if(c)rebuild(c);return;}
+  // Keep a small buffer to avoid unloading/reloading at chunk borders.
+  for(const [k,c] of chunks)if(Math.max(Math.abs(c.cx-cx),Math.abs(c.cz-cz))>distance+1&&c.saved===c.revision){removeMesh(c);chunks.delete(k);dirtyMeshes.delete(k);mark(c.cx,c.cz);break;}
+  if(dirtyMeshes.size){
+   let nearest=null,best=Infinity;
+   for(const k of dirtyMeshes){const c=chunks.get(k);if(!c){dirtyMeshes.delete(k);continue;}const d=Math.hypot(c.cx-cx,c.cz-cz)+(c.mesh?2:0);if(d<best){best=d;nearest=k;}}
+   if(nearest!==null){dirtyMeshes.delete(nearest);rebuild(chunks.get(nearest));nextStream=now+12;return;}
+  }
   if(!loading&&!streamError&&loadQueue.length){
-   const coords=loadQueue.shift();loading=true;
+   const coords=loadQueue.shift();loading=true;nextStream=now+24;
    load(...coords).catch(error=>{streamError=error;document.getElementById("save-error").textContent="Chunk load failed: "+error.message;}).finally(()=>{loading=false;});
   }
  }
@@ -117,7 +121,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  function lock(){if(document.pointerLockElement!==canvas)return canvas.requestPointerLock();}
  function clear(){keys.clear();held=false;breaking=0;crack.visible=false;}
  function frame(now){
-  if(!active)return;stream();
+  if(!active)return;
   const dt=Math.min(.035,(now-last)/1000||0);last=now;
   if(document.pointerLockElement===canvas){
    const p=camera.position,x=(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),z=(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0),len=Math.hypot(x,z)||1;
@@ -132,7 +136,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    if(held&&target){breaking+=dt/(config.mode==="Creative"?.08:.65);crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
    updateDebris(dt);
   }
-  if(now-lastRender>=1000/(window.craftSettings?.fps??60)-1){renderer.render(scene,camera);lastRender=now;}raf=requestAnimationFrame(frame);
+  if(now-lastRender>=1000/(window.craftSettings?.fps??60)-1){renderer.render(scene,camera);lastRender=now;}stream(now);raf=requestAnimationFrame(frame);
  }
  resize();renderer.compile(scene,camera);renderer.render(scene,camera);
  return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{position:camera.position.toArray(),yaw,pitch}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);raf=requestAnimationFrame(frame);},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
