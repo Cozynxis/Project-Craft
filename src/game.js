@@ -165,6 +165,15 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   if(prefs.showFPS)fpsLabel.textContent="FPS: "+(measuredFPS??"—");
   if(prefs.showCoords){const p=camera.position;coordsLabel.textContent="XYZ: "+Math.floor(p.x)+" / "+Math.floor(p.y-EYE)+" / "+Math.floor(p.z);}
  }
+ let frameTimer=0;
+ function scheduleFrame(){
+  if(!active)return;
+  if(window.craftSettings?.vsync===false&&!document.hidden){
+   const limit=window.craftSettings?.fps??60;
+   const wait=limit>=240?0:Math.max(0,1000/limit-(performance.now()-lastRender));
+   frameTimer=setTimeout(()=>frame(performance.now()),wait);
+  }else raf=requestAnimationFrame(frame);
+ }
  function frame(now){
   if(!active)return;
   const dt=Math.min(.035,(now-last)/1000||0);last=now;
@@ -182,9 +191,9 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    updateDebris(dt);
   }
   const prefs=window.craftSettings||{},limit=prefs.fps??60,interval=1000/Math.max(1,limit);
-  if(prefs.vsync===false||limit>=240||now-lastRender>=interval-0.5){renderer.render(scene,camera);lastRender=(prefs.vsync===false||limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}updateHUD(now);stream(now);raf=requestAnimationFrame(frame);
+  if(limit>=240||now-lastRender>=interval-0.5){renderer.render(scene,camera);lastRender=(limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}updateHUD(now);stream(now);scheduleFrame();
  }
  resize();renderer.compile(scene,camera);renderer.render(scene,camera);
- return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{position:camera.position.toArray(),yaw,pitch}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);raf=requestAnimationFrame(frame);},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
+ return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{position:camera.position.toArray(),yaw,pitch}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);scheduleFrame();},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);clearTimeout(frameTimer);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
  }catch(error){db?.close();renderer.dispose();throw error;}
 }
