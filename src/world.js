@@ -44,7 +44,10 @@ export function createGenerator(seedText,version=2){
   }
   // One candidate per 12-block cell; inspect neighboring cells for cross-chunk crowns.
   for(let gz=Math.floor((cz*SIZE-4)/12);gz<=Math.floor((cz*SIZE+SIZE+3)/12);gz++)for(let gx=Math.floor((cx*SIZE-4)/12);gx<=Math.floor((cx*SIZE+SIZE+3)/12);gx++){
-   if(hash(gx,gz,901)>.55)continue;
+   // Broad, seed-dependent woodland patches separated by open meadows.
+   const woodland=smooth(Math.max(0,Math.min(1,(noise(gx/5,gz/5,0x781)-.25)/.50)));
+   const density=mix(.09,.55,woodland);
+   if(hash(gx,gz,901)>density)continue;
    const wx=gx*12+3+Math.floor(hash(gx,gz,902)*6),wz=gz*12+3+Math.floor(hash(gx,gz,903)*6),h=height(wx,wz);
    if(h>HEIGHT-10||Math.abs(height(wx+2,wz)-h)>4||Math.abs(height(wx,wz+2)-h)>4)continue;
    const tall=4+Math.floor(hash(gx,gz,904)*3);
