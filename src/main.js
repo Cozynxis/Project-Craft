@@ -248,7 +248,7 @@ async function beginWorldLoading(name){
  try{
   await animate(0,10,250,"Initializing world...");
   await Promise.all([preloadWorldAssets(),animate(10,30,500,"Loading assets...")]);
-  const {prepareGame}=await import("./game.js?v=40");$("#world-loading-note").textContent="Generating and restoring voxel chunks";
+  const {prepareGame}=await import("./game.js?v=41");$("#world-loading-note").textContent="Generating and restoring voxel chunks";
   activeGame=await prepareGame($("#game-canvas"),currentWorld,p=>progress(30+p*65,"Generating terrain..."));
   await animate(95,100,250,"Preparing spawn...");
   saveCurrent(); // Register the world before gameplay can create chunk edits.

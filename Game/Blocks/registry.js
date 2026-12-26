@@ -40,6 +40,7 @@ export const BLOCKS = Object.freeze([
       bottom: asset("./Wood/top.svg"),
     },
   },
+  { numericId: 5, id: "leaves", name: "Oak Leaves", solid: true, cutout: true, textures: { all: asset("./Leaves/texture.svg") } },
 ]);
 
 export const blockRegistry = Object.freeze(Object.fromEntries(BLOCKS.map(block => [block.id, block])));

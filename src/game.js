@@ -18,7 +18,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    const url=block.textures[face]||block.textures.all;
    if(!textureIds.has(url.href)){
     const tex=new THREE.CanvasTexture(await blockCanvas(url));tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;
-    textureIds.set(url.href,mats.length);mats.push(new THREE.MeshLambertMaterial({map:tex}));
+    textureIds.set(url.href,mats.length);mats.push(new THREE.MeshLambertMaterial({map:tex,alphaTest:block.cutout?.5:0,side:block.cutout?THREE.DoubleSide:THREE.FrontSide}));
    }ids[face]=textureIds.get(url.href);
   }materialIds.set(block.numericId,ids);
  }
