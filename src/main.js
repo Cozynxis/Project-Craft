@@ -34,20 +34,24 @@ function prepareReverb() {
     dryGain = audioContext.createGain();
     wetGain = audioContext.createGain();
     const reverb = audioContext.createConvolver();
-    const rate = audioContext.sampleRate, length = Math.floor(rate * 3);
+    const rate = audioContext.sampleRate, length = Math.floor(rate * 4);
     const impulse = audioContext.createBuffer(2,length,rate);
     for(let ch=0;ch<2;ch++){
       const data=impulse.getChannelData(ch);
-      for(let i=0;i<length;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/length,3.2);
+      for(let i=0;i<length;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/length,2.1);
     }
     reverb.buffer=impulse;
-    dryGain.gain.value=.85;wetGain.gain.value=.28;
+    dryGain.gain.value=.82;wetGain.gain.value=.95;
+    const echo=audioContext.createDelay(1); echo.delayTime.value=.24;
+    const feedback=audioContext.createGain(); feedback.gain.value=.42;
+    const echoLevel=audioContext.createGain(); echoLevel.gain.value=.32;
+    source.connect(echo); echo.connect(feedback).connect(echo); echo.connect(echoLevel).connect(wetGain);
     source.connect(dryGain).connect(audioContext.destination);
     source.connect(reverb).connect(wetGain).connect(audioContext.destination);
     audioContext.resume().catch(()=>{});
   } catch(error){console.warn("Reverb unavailable",error);}
 }
-function revealDuration(){return Math.max(5100,Number.isFinite(revealAudio.duration)?revealAudio.duration*1000+3000:8100);}
+function revealDuration(){return Math.max(5100,Number.isFinite(revealAudio.duration)?revealAudio.duration*1000+4000:9100);}
 document.addEventListener("pointerdown",prepareReverb,{once:true});
 document.addEventListener("keydown",prepareReverb,{once:true});
 let revealPlayed = false;
@@ -69,9 +73,9 @@ function playReveal() {
   if (revealPlayed || state !== "studio") return;
   revealPlayed = true;
   prepareReverb();
-  if(wetGain) wetGain.gain.value=.28;
+  if(wetGain) wetGain.gain.value=.95;
   revealAudio.currentTime = 0;
-  revealAudio.play().catch(() => {
+  Promise.resolve(audioContext?.resume()).then(() => revealAudio.play()).catch(() => {
     if (state !== "studio") return;
     audioBlocked = true;
     soundButton.hidden = false;
