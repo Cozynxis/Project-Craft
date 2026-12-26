@@ -29,3 +29,36 @@
 @media(max-height:650px){.loading-art{top:12px;transform:translateX(-50%) scale(.75)}.loading-content{transform:translateY(50px)}.project-name{margin:8px 0 22px}.studio-mark{margin-bottom:13px}.studio-underline{margin:16px auto}.loading-footer{bottom:15px}}
 @media(max-width:600px){.loading-art{transform:translateX(-50%) scale(.8);top:8vh}.loading-content{transform:translateY(65px)}.studio-description{letter-spacing:.23em}.studio-pretitle{letter-spacing:.28em}.studio-mark{transform:scale(.8)}.skip{right:12px;bottom:12px}.loading-footer{bottom:21px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Minimal startup direction */
+.scene--loading{background:#101014}
+.scene--loading:before,.scene--loading:after,.eyebrow,.project-name,.loading-status,.loading-subtitle,.loading-footer{display:none}
+.loading-content{position:absolute;bottom:12%;width:min(440px,72vw);transform:none}
+.loading-track{height:5px;border:0;border-radius:2px;background:#303036;box-shadow:none}
+.loading-fill{background:#e5e5e8;border-radius:2px;box-shadow:none}
+.loading-fill:after{display:none}
+.loading-art{inset:0;width:100%;height:100%;transform:none;filter:none;perspective:900px;overflow:visible}
+.voxel{left:-110px;top:30%;animation:fly-block 6s linear infinite;opacity:0;transform:rotateX(-24deg) rotateY(-42deg);--scale:1}
+.voxel--two{top:48%;animation-delay:1.6s;--scale:.72}
+.voxel--three{top:20%;animation-delay:3.4s;--scale:.9}
+.voxel--four{top:61%;animation-delay:4.7s;--scale:.55}
+.voxel i,.voxel b,.voxel em{border:0;border-radius:0;background-size:16px 16px,24px 24px,100% 100%}
+.voxel i{background-image:conic-gradient(#ffffff09 25%,#00000012 0 50%,#ffffff15 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#6f9845 0 24%,#795639 24% 100%)}
+.voxel b{background-image:conic-gradient(#ffffff09 25%,#0002 0 50%,#ffffff10 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#4b7031 0 24%,#523923 24% 100%)}
+.voxel em{background-image:conic-gradient(#ffffff15 25%,#0001 0 50%,#ffffff20 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#82a94e,#668d3c)}
+.voxel--two i,.voxel--two b,.voxel--two em{background-image:conic-gradient(#ffffff16 25%,#0002 0 50%,#ffffff0b 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#77777a,#525257)}
+.voxel--three i,.voxel--three b,.voxel--three em{background-image:conic-gradient(#ffffff12 25%,#0002 0 50%,#ffffff0b 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#a37a4d,#795333)}
+@keyframes fly-block{0%{opacity:0;transform:translateX(0) rotateX(-25deg) rotateY(-45deg) scale(var(--scale))}5%{opacity:1}42%{opacity:1}48%,100%{opacity:0;transform:translateX(calc(100vw + 220px)) rotateX(120deg) rotateY(230deg) scale(var(--scale))}}
+.scene--studio{background:#000}
+.scene--studio:before{display:none}
+.ambient--two,.ambient--three,.grain,.stars,.studio-mark,.studio-pretitle,.studio-underline,.studio-description{display:none}
+.ambient--one{width:min(75vw,850px);height:min(48vw,480px);left:50%;top:50%;transform:translate(-50%,-50%);background:radial-gradient(ellipse,#32104f 0%,#180824 40%,transparent 72%);filter:blur(55px);opacity:.7;animation:quiet-glow 5s ease-in-out infinite alternate}
+@keyframes quiet-glow{from{opacity:.42}to{opacity:.85}}
+.studio-content{padding:20px;transform:none}
+.studio-name{font-family:Outfit,system-ui,sans-serif;font-size:clamp(36px,6vw,72px);font-weight:600;letter-spacing:-.045em;color:#f5f2fa;text-shadow:0 0 28px #8a45c333}
+.studio-name span{font-weight:inherit;color:inherit;background:none}
+.is-studio .studio-content{animation:minimal-reveal 1.5s ease both}
+@keyframes minimal-reveal{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+#skip{display:none}
+@media(prefers-reduced-motion:reduce){.voxel{display:none}}
