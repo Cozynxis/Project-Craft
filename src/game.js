@@ -1,4 +1,4 @@
-import {createInventory} from "./Inventory/Inventory.js?v=75";
+import {createInventory} from "./Inventory/Inventory.js?v=76";
 import {createItemDrops} from "./Inventory/ItemDrops.js?v=74";
 import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=74";
 import {createBlockCracks} from "./World/BlockCracks.js?v=74";
