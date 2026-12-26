@@ -201,7 +201,13 @@ let menuSound=localStorage.getItem("craft-ui-sound")!=="off";
 let menuMotion=localStorage.getItem("craft-menu-motion")!=="off";
 const clickAudio=new Audio(new URL("../Sounds/chisper-ui-click-wooden-634791.mp3",import.meta.url).href);
 clickAudio.preload="auto";clickAudio.volume=.65;
-function clickSound(){if(menuSound){clickAudio.pause();clickAudio.currentTime=0;clickAudio.play().catch(()=>{});}}
+const hoverAudio=new Audio(new URL("../Sounds/47313572-ui-sounds-pack-4-12-359738.mp3",import.meta.url).href);
+hoverAudio.preload="auto";hoverAudio.volume=.35;
+let lastHover=0;
+function hoverSound(){if(!menuSound||state!=="next"||performance.now()-lastHover<100)return;lastHover=performance.now();hoverAudio.pause();hoverAudio.currentTime=0;hoverAudio.play().catch(()=>{});}
+next.addEventListener("pointerover",e=>{const b=e.target.closest(".craft-button");if(b&&!b.contains(e.relatedTarget)&&e.pointerType!=="touch")hoverSound();});
+next.addEventListener("focusin",e=>{if(e.target.matches(".craft-button:focus-visible"))hoverSound();});
+function clickSound(){hoverAudio.pause();hoverAudio.currentTime=0;if(menuSound){clickAudio.pause();clickAudio.currentTime=0;clickAudio.play().catch(()=>{});}}
 function menuPanel(name){for(const id of ["menu-home","menu-play-panel","menu-settings-panel"])$("#"+id).hidden=id!==name;}
 function updateMenuSettings(){$("#menu-sound").textContent="UI Sounds: "+(menuSound?"ON":"OFF");$("#menu-motion").textContent="Background Animation: "+(menuMotion?"ON":"OFF");}
 next.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;clickSound();if(b.id==="menu-play")menuPanel("menu-play-panel");else if(b.id==="menu-settings")menuPanel("menu-settings-panel");else if(b.classList.contains("menu-back"))menuPanel("menu-home");else if(b.id==="menu-sound"){menuSound=!menuSound;localStorage.setItem("craft-ui-sound",menuSound?"on":"off");updateMenuSettings();}else if(b.id==="menu-motion"){menuMotion=!menuMotion;localStorage.setItem("craft-menu-motion",menuMotion?"on":"off");if(menuMotion&&!reducedMotion)menuVoxels?.start();else menuVoxels?.stop();updateMenuSettings();}});
