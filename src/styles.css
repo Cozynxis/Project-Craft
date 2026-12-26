@@ -125,3 +125,7 @@
 .menu-buttons{width:min(490px,86vw);gap:12px}
 .craft-button{min-height:54px;font-size:22px;border-width:2px;box-shadow:inset 3px 3px #bbb,inset -3px -3px #444}
 @media(max-height:550px){.craft-menu{gap:16px;padding-bottom:4vh}.craft-logo{width:min(75vw,720px)}.edition-logo{width:min(38vw,320px)}.craft-button{min-height:40px;font-size:17px}.menu-buttons{gap:7px}}
+
+/* Align edition lettering flush beneath the title, without a crooked baseline. */
+.edition-logo{width:min(48%,440px);margin:-6.2% auto 0;transform:perspective(1000px) rotateX(10deg);transform-origin:center top;filter:drop-shadow(0 3px 2px #0008)}
+@media(max-height:550px){.edition-logo{width:min(38vw,320px);margin:-4% auto 0}}
