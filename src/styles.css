@@ -166,3 +166,27 @@
 .settings-switch{position:relative;width:78px;height:32px;flex-shrink:0;border:1px solid #526056;border-radius:5px;background:#303a32;color:#b8c2b9;font:bold 11px inherit;text-align:right;padding:0 9px;cursor:pointer;transition:background .15s}.settings-switch:before{content:"";position:absolute;left:5px;top:5px;width:20px;height:20px;border-radius:3px;background:#87938a;transition:transform .15s}.settings-switch[aria-checked=true]{background:#365c30;border-color:#8fbd71;color:#e4f8d7;text-align:left}.settings-switch[aria-checked=true]:before{transform:translateX(46px);background:#c1e8a4}
 .settings-shell footer{margin:0;padding:16px 24px;border-top:1px solid #405448;background:#17231b;align-items:center;justify-content:flex-end}.settings-autosave{margin-right:auto;color:#9cbd91;font-size:11px}.settings-shell footer .craft-button{border:1px solid #52644f;border-radius:5px;background:#29392d;color:#e2ebdf;box-shadow:none;font-size:13px;min-height:38px;min-width:120px;padding:8px 14px}.settings-shell footer #settings-done{background:#86b965;color:#152311;border-color:#b3df94;font-weight:bold}.settings-shell footer .craft-button:hover{filter:brightness(1.15)}#global-settings button:focus-visible,#global-settings input:focus-visible{outline:2px solid #c1e8a4;outline-offset:3px}
 @media(max-width:680px){.settings-layout{grid-template-columns:110px minmax(0,1fr)}.settings-layout nav{padding:10px 5px}.settings-tab{padding:9px 5px;gap:4px;font-size:11px}#settings-content{padding:12px}.setting-row{flex-wrap:wrap;padding:10px}.setting-slider{width:100%;min-width:0}.settings-shell footer{padding:10px;flex-wrap:wrap}.settings-autosave{width:100%}.settings-shell header{padding:15px}}
+
+/* Settings typography and alignment refinement */
+#global-settings{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal;text-transform:none;line-height:1.4}
+#global-settings *,#global-settings *:before,#global-settings *:after{box-sizing:border-box}
+#global-settings .settings-shell{width:min(1100px,94vw);height:min(740px,92vh);max-height:92vh}
+#global-settings .settings-shell header{flex:none;padding:20px 26px}
+#global-settings .settings-layout{flex:1;min-height:0;grid-template-columns:190px minmax(0,1fr)}
+#global-settings #settings-content{max-height:none;min-height:0;padding:20px 26px;overflow-y:auto}
+#global-settings .settings-tab{font:600 14px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;min-height:46px}
+#global-settings .settings-icon{flex:0 0 22px;font:18px/1 system-ui,sans-serif}
+#global-settings .setting-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,43%);align-items:center;min-height:76px;padding:13px 16px;gap:18px}
+#global-settings .setting-info label{font:600 14px/1.4 system-ui,sans-serif;letter-spacing:0;text-transform:none;overflow-wrap:anywhere}
+#global-settings .setting-info small{font:400 12px/1.5 system-ui,sans-serif;letter-spacing:0;text-transform:none;overflow-wrap:anywhere}
+#global-settings .setting-slider{width:100%;min-width:0;gap:12px}
+#global-settings .setting-slider output{flex:0 0 94px;white-space:nowrap;font:600 12px/1.4 system-ui,sans-serif;padding:7px 5px}
+#global-settings .settings-switch{justify-self:end;width:86px;height:34px;padding:0 9px;font:700 11px/1 system-ui,sans-serif;letter-spacing:.3px;display:flex;align-items:center;justify-content:flex-end}
+#global-settings .settings-switch[aria-checked=true]{justify-content:flex-start}
+#global-settings .settings-switch:before{width:22px;height:22px;top:5px;left:5px}
+#global-settings .settings-switch[aria-checked=true]:before{transform:translateX(52px)}
+#global-settings .switch-state{min-width:0;text-align:center;line-height:1}
+#global-settings .settings-shell footer{flex:none;gap:10px;padding:14px 26px}
+#global-settings .settings-shell footer .craft-button{font:600 13px/1.3 system-ui,sans-serif;letter-spacing:0;text-transform:none;text-shadow:none;white-space:nowrap}
+#global-settings .settings-autosave{font:400 12px/1.4 system-ui,sans-serif}
+@media(max-width:720px){#global-settings .settings-layout{grid-template-columns:112px minmax(0,1fr)}#global-settings .settings-tab{font-size:11px;gap:5px}#global-settings #settings-content{padding:12px}#global-settings .setting-row{grid-template-columns:minmax(0,1fr);gap:10px}#global-settings .settings-shell footer{padding:12px}#global-settings .settings-shell header{padding:14px}}
