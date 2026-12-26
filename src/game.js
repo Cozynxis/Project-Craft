@@ -128,10 +128,10 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const armGeo=new THREE.BoxGeometry(.30,.88,.30),skinMat=new THREE.MeshLambertMaterial({map:skinTex}),sleeveMat=new THREE.MeshLambertMaterial({color:0x397d83});
  const armFaces=[0xc9c9c9,0xeeeeee,0xffffff,0x999999,0xffffff,0xb0b0b0].map(color=>new THREE.MeshLambertMaterial({map:skinTex,color}));const arm=new THREE.Mesh(armGeo,armFaces);arm.position.set(0,-.44,0);handRig.add(arm);const sleeve=new THREE.Mesh(new THREE.BoxGeometry(.305,.20,.305),sleeveMat);sleeve.position.set(0,-.79,0);handRig.add(sleeve);
  const heldGeo=new THREE.BoxGeometry(.46,.46,.46),heldMesh=new THREE.Mesh(heldGeo,cubeMaterials(1));heldMesh.position.set(-.025,.265,-.025);heldMesh.rotation.set(.04,.40,.04);handRig.add(heldMesh);
- let flying=false,lastSpace=-Infinity;
+ let handReady=false;let flying=false,lastSpace=-Infinity;
  let swingTime=0,walkPhase=0,heldId=0,equipOffset=0,bobAmount=0;
  function updateHand(dt){const moving=keys.has("KeyW")||keys.has("KeyA")||keys.has("KeyS")||keys.has("KeyD");if(moving&&grounded)walkPhase+=dt*9;bobAmount=THREE.MathUtils.lerp(bobAmount,moving&&grounded?1:0,1-Math.exp(-dt*12));const bob=Math.sin(walkPhase)*.025*bobAmount;const idle=performance.now()*.0018;if(held&&swingTime<=0)swingTime=.3;swingTime=Math.max(0,swingTime-dt);const swing=Math.sin(Math.PI*Math.min(1,swingTime/.3));const id=slots[selectedSlot]?.id||0;if(id!==heldId){equipOffset=.22;if(id)heldMesh.material=cubeMaterials(id);heldId=id;}equipOffset*=Math.exp(-dt*13);heldMesh.visible=!!id;const edge=Math.max(.35,handCamera.aspect*.43);handRig.position.set(edge+bob-swing*.24+Math.sin(idle)*.006,-.26+Math.abs(bob)*.5-equipOffset+swing*.12,-1.15-swing*.20);handRig.rotation.set(-.52-swing*.85+Math.sin(idle)*.012,.18-swing*.30+Math.cos(idle)*.008,.34+swing*.25);if(id){handRig.position.y-=.14;handRig.position.x-=.10;}}
- function renderHand(){handCamera.aspect=camera.aspect;handCamera.updateProjectionMatrix();renderer.autoClear=false;renderer.clearDepth();renderer.render(handScene,handCamera);renderer.autoClear=true;}
+ function renderHand(){if(!handReady)return;handCamera.aspect=camera.aspect;handCamera.updateProjectionMatrix();renderer.autoClear=false;renderer.clearDepth();renderer.render(handScene,handCamera);renderer.autoClear=true;}
  function renderHotbar(){hotbar.replaceChildren();slots.forEach((s,i)=>{const cell=document.createElement("div");cell.className="hotbar-slot"+(i===selectedSlot?" selected":"");const num=document.createElement("small");num.textContent=i+1;cell.append(num);if(s){cell.append(blockIcon(s.id).cloneNode(true));if(!creative){const count=document.createElement("span");count.textContent=s.count;cell.append(count);}}hotbar.append(cell);});hotbarName.textContent=slots[selectedSlot]?blockInfo(slots[selectedSlot].id).name:"";}
  function selectSlot(i){selectedSlot=(i+9)%9;renderHotbar();}
  function wheel(e){if(document.pointerLockElement!==canvas||!e.deltaY)return;e.preventDefault();selectSlot(selectedSlot+(e.deltaY>0?1:-1));}
@@ -220,8 +220,9 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    moveAxis(p,"x",dx,solid);moveAxis(p,"z",dz,solid);
    pick();const id=target?target.p.toArray().join(","):"";if(id!==lastBlock){breaking=0;lastBlock=id;}
    if(held&&target&&creative){breaking+=dt;crack.visible=false;if(breaking>=.12){breaking=0;edit(false);}}else if(held&&target){breaking+=dt/((blockInfo(blockAt(target.p.x,target.p.y,target.p.z))?.breakSeconds??.75));crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
-   updateDebris(dt);updateDrops(dt);updateHand(dt);
+   updateDebris(dt);updateDrops(dt);
   }
+  handCamera.aspect=camera.aspect;updateHand(dt);handReady=true;
   const prefs=window.craftSettings||{},limit=prefs.fps??60,interval=1000/Math.max(1,limit);
   if(limit>=240||now-lastRender>=interval-0.5){renderer.render(scene,camera);renderHand();lastRender=(limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}updateHUD(now);stream(now);scheduleFrame();
  }
