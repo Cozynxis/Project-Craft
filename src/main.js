@@ -16,6 +16,48 @@ const stages = [
   [91, "Almost ready"],
   [100, "Ready to explore"]
 ];
+const revealAudio = new Audio(new URL("../Sounds/universfield-logo-reveal-199582.mp3", import.meta.url).href);
+revealAudio.preload = "auto";
+revealAudio.loop = false;
+let revealPlayed = false;
+let audioBlocked = false;
+const soundButton = document.createElement("button");
+soundButton.type = "button";
+soundButton.className = "skip";
+soundButton.style.cssText = "bottom:76px;right:28px";
+soundButton.textContent = "ENABLE INTRO SOUND";
+soundButton.hidden = true;
+root.append(soundButton);
+function stopReveal() {
+  revealAudio.pause();
+  revealAudio.currentTime = 0;
+  soundButton.hidden = true;
+}
+function playReveal() {
+  if (revealPlayed || state !== "studio") return;
+  revealPlayed = true;
+  revealAudio.currentTime = 0;
+  revealAudio.play().catch(() => {
+    if (state !== "studio") return;
+    audioBlocked = true;
+    soundButton.hidden = false;
+    soundButton.textContent = "REPLAY WITH SOUND";
+  });
+}
+soundButton.addEventListener("click", () => {
+  // Restart the reveal in the user gesture, preserving audio/visual sync.
+  cancelAll();
+  stopReveal();
+  studio.classList.remove("sound-restart");
+  root.classList.remove("is-studio");
+  void studio.offsetWidth;
+  root.classList.add("is-studio");
+  state = "studio";
+  revealPlayed = false;
+  audioBlocked = false;
+  playReveal();
+  schedule(showNext, Math.max(5100, Number.isFinite(revealAudio.duration) ? revealAudio.duration * 1000 : 5100));
+});
 let animationFrame = 0;
 let timers = [];
 let state = "loading";
@@ -41,13 +83,15 @@ function showStudio() {
     root.classList.add("is-studio");
     root.classList.remove("is-blackout");
     state = "studio";
-    schedule(showNext, 5100);
+    playReveal();
+    schedule(showNext, Math.max(5100, Number.isFinite(revealAudio.duration) ? revealAudio.duration * 1000 : 5100));
   }, 850);
 }
 function showNext() {
   if (state === "next") return;
   cancelAll();
   state = "next";
+  stopReveal();
   next.setAttribute("aria-hidden", "false");
   studio.setAttribute("aria-hidden", "true");
   root.classList.add("is-next");
@@ -58,6 +102,9 @@ function showNext() {
 function start() {
   cancelAll();
   state = "loading";
+  stopReveal();
+  revealPlayed = false;
+  audioBlocked = false;
   setProgress(0);
   studio.setAttribute("aria-hidden", "true");
   next.setAttribute("aria-hidden", "true");
@@ -91,6 +138,15 @@ function populateStars() {
   field.append(fragment);
 }
 skip.addEventListener("click", showNext);
-replay.addEventListener("click", start);
+replay.addEventListener("click", () => {
+  // Prime the media element during a trusted click for autoplay-restricted browsers.
+  revealAudio.muted = true;
+  revealAudio.play().then(() => {
+    revealAudio.pause();
+    revealAudio.currentTime = 0;
+    revealAudio.muted = false;
+  }).catch(() => { revealAudio.muted = false; });
+  start();
+});
 populateStars();
 start();
