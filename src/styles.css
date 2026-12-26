@@ -116,3 +116,12 @@
 .is-next #replay{display:none}
 
 .craft-logo{margin:0 auto;width:min(100%,760px);line-height:0;transform:none;text-shadow:none;-webkit-text-stroke:0}.craft-logo img{display:block;width:100%;height:auto;mix-blend-mode:screen;filter:drop-shadow(0 5px 5px #0008)}.edition-logo{width:min(43%,320px);margin:-1.5% auto 0}.craft-brand{isolation:isolate}
+
+/* Larger classic title-screen composition */
+.craft-menu{width:min(96vw,1120px);gap:clamp(28px,6vh,68px);padding-bottom:7vh}
+.craft-brand{position:relative;width:100%;isolation:isolate}
+.craft-logo{width:min(100%,1040px);margin:0 auto}
+.edition-logo{position:relative;display:block;width:min(52%,480px);margin:-3.2% auto 0;transform:perspective(900px) rotateX(12deg) rotateZ(-2deg);transform-origin:center top;filter:drop-shadow(0 3px 2px #0009)}
+.menu-buttons{width:min(490px,86vw);gap:12px}
+.craft-button{min-height:54px;font-size:22px;border-width:2px;box-shadow:inset 3px 3px #bbb,inset -3px -3px #444}
+@media(max-height:550px){.craft-menu{gap:16px;padding-bottom:4vh}.craft-logo{width:min(75vw,720px)}.edition-logo{width:min(38vw,320px)}.craft-button{min-height:40px;font-size:17px}.menu-buttons{gap:7px}}
