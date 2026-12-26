@@ -23,37 +23,7 @@ const stages = [
 const revealAudio = new Audio(new URL("../Sounds/universfield-logo-reveal-199582.mp3", import.meta.url).href);
 revealAudio.preload = "auto";
 revealAudio.loop = false;
-let audioContext, dryGain, wetGain;
-function prepareReverb() {
-  if (audioContext) { audioContext.resume().catch(()=>{}); return; }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  try {
-    audioContext = new AC();
-    const source = audioContext.createMediaElementSource(revealAudio);
-    dryGain = audioContext.createGain();
-    wetGain = audioContext.createGain();
-    const reverb = audioContext.createConvolver();
-    const rate = audioContext.sampleRate, length = Math.floor(rate * 4);
-    const impulse = audioContext.createBuffer(2,length,rate);
-    for(let ch=0;ch<2;ch++){
-      const data=impulse.getChannelData(ch);
-      for(let i=0;i<length;i++) data[i]=(Math.random()*2-1)*Math.pow(1-i/length,2.1);
-    }
-    reverb.buffer=impulse;
-    dryGain.gain.value=.82;wetGain.gain.value=.95;
-    const echo=audioContext.createDelay(1); echo.delayTime.value=.24;
-    const feedback=audioContext.createGain(); feedback.gain.value=.42;
-    const echoLevel=audioContext.createGain(); echoLevel.gain.value=.32;
-    source.connect(echo); echo.connect(feedback).connect(echo); echo.connect(echoLevel).connect(wetGain);
-    source.connect(dryGain).connect(audioContext.destination);
-    source.connect(reverb).connect(wetGain).connect(audioContext.destination);
-    audioContext.resume().catch(()=>{});
-  } catch(error){console.warn("Reverb unavailable",error);}
-}
-function revealDuration(){return Math.max(5100,Number.isFinite(revealAudio.duration)?revealAudio.duration*1000+4000:9100);}
-document.addEventListener("pointerdown",prepareReverb,{once:true});
-document.addEventListener("keydown",prepareReverb,{once:true});
+function revealDuration(){return Math.max(5100,Number.isFinite(revealAudio.duration)?revealAudio.duration*1000+500:5600);}
 let revealPlayed = false;
 let audioBlocked = false;
 const soundButton = document.createElement("button");
@@ -65,17 +35,14 @@ soundButton.hidden = true;
 root.append(soundButton);
 function stopReveal() {
   revealAudio.pause();
-  if(wetGain) wetGain.gain.value=0;
   revealAudio.currentTime = 0;
   soundButton.hidden = true;
 }
 function playReveal() {
   if (revealPlayed || state !== "studio") return;
   revealPlayed = true;
-  prepareReverb();
-  if(wetGain) wetGain.gain.value=.95;
   revealAudio.currentTime = 0;
-  Promise.resolve(audioContext?.resume()).then(() => revealAudio.play()).catch(() => {
+  revealAudio.play().catch(() => {
     if (state !== "studio") return;
     audioBlocked = true;
     soundButton.hidden = false;
@@ -187,15 +154,6 @@ function populateStars() {
   field.append(fragment);
 }
 skip.addEventListener("click", showNext);
-replay.addEventListener("click", () => {
-  // Prime the media element during a trusted click for autoplay-restricted browsers.
-  revealAudio.muted = true;
-  revealAudio.play().then(() => {
-    revealAudio.pause();
-    revealAudio.currentTime = 0;
-    revealAudio.muted = false;
-  }).catch(() => { revealAudio.muted = false; });
-  start();
-});
+replay.addEventListener("click", start);
 populateStars();
 start();
