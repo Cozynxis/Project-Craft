@@ -35,9 +35,9 @@ export const BLOCKS = Object.freeze([
     name: "Wood Log",
     solid: true,
     textures: {
-      top: asset("./Wood/top.svg?v=47"),
+      top: asset("./Wood/top.svg?v=49"),
       side: asset("./Wood/side.svg"),
-      bottom: asset("./Wood/top.svg?v=47"),
+      bottom: asset("./Wood/top.svg?v=49"),
     },
   },
   { numericId: 5, id: "leaves", name: "Oak Leaves", solid: true, cutout: true, textures: { all: asset("./Leaves/texture.svg?v=45") } },
