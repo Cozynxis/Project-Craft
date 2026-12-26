@@ -137,9 +137,9 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   for(const path of crackPaths.slice(0,Math.ceil(stage*crackPaths.length/10))){
    for(let i=1;i<path.length;i++){const [x,y]=path[i-1],[a,b]=path[i],steps=Math.max(Math.abs(a-x),Math.abs(b-y));for(let n=0;n<=steps;n++)pixels.add(Math.round(x+(a-x)*n/steps)+","+Math.round(y+(b-y)*n/steps));}
   }
-  ctx.fillStyle="rgba(170,170,170,.55)";
+  ctx.fillStyle="rgba(65,65,65,.65)";
   for(const p of pixels){const [x,y]=p.split(",").map(Number);if(y<15)ctx.fillRect(x,y+1,1,1);}
-  ctx.fillStyle="rgba(25,25,25,.82)";
+  ctx.fillStyle="rgba(0,0,0,1)";
   for(const p of pixels){const [x,y]=p.split(",").map(Number);ctx.fillRect(x,y,1,1);}
   crackTex.needsUpdate=true;
  }
