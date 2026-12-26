@@ -1,43 +1,140 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import {blocks,blockCanvas} from "../Game/Blocks/registry.js";
-export async function prepareGame(canvas, config) {
+import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js";
+import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js";
+import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js";
+export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x89b8e8);scene.fog=new THREE.Fog(0x89b8e8,35,85);
  const camera=new THREE.PerspectiveCamera(75,1,.05,110);camera.rotation.order="YXZ";
  scene.add(new THREE.HemisphereLight(0xffffff,0x9b8669,2.1));const sun=new THREE.DirectionalLight(0xffffff,1.5);sun.position.set(-30,60,25);scene.add(sun);
- let seed=2166136261;for(const ch of config.seed)seed=Math.imul(seed^ch.charCodeAt(0),16777619);
- function hash(x,z){let n=Math.imul(x,374761393)^Math.imul(z,668265263)^seed;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;}
- function noise(x,z){const a=Math.floor(x),b=Math.floor(z),u=x-a,v=z-b,s=u*u*(3-2*u),t=v*v*(3-2*v);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(hash(a,b),hash(a+1,b),s),THREE.MathUtils.lerp(hash(a,b+1),hash(a+1,b+1),s),t);}
- const R=48;const edits=new Map(config.edits||[]);function baseHeight(x,z){return Math.floor(4+noise(x/18,z/18)*6+noise(x/7,z/7)*2);}
- function height(x,z){return edits.get(x+","+z)??baseHeight(x,z);}
- async function texture(kind){const cv=await blockCanvas([blocks.grass.top,blocks.grass.side,blocks.dirt.all][kind]);const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;return tex;}
- const mats=await Promise.all([0,1,2].map(async k=>new THREE.MeshLambertMaterial({map:await texture(k)})));
- const data=Array.from({length:3},()=>({p:[],n:[],uv:[]}));
- function face(k,x,y,z,n,verts){const d=data[k];const uv=[[0,0],[1,0],[1,1],[0,1]];for(const i of [0,1,2,0,2,3]){const v=verts[i];d.p.push(x+v[0],y+v[1],z+v[2]);d.n.push(...n);d.uv.push(...uv[i]);}}
- const sides=[[1,0,[1,0,0],[[1,0,1],[1,0,0],[1,1,0],[1,1,1]]],[-1,0,[-1,0,0],[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]],[0,1,[0,0,1],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]],[0,-1,[0,0,-1],[[1,0,0],[0,0,0],[0,1,0],[1,1,0]]]];
- const terrain=new THREE.Group();scene.add(terrain);async function rebuild(){const old=[...terrain.children];for(const d of data){d.p.length=d.n.length=d.uv.length=0;}for(let x=-R;x<R;x++){for(let z=-R;z<R;z++){const h=height(x,z);face(0,x,h-1,z,[0,1,0],[[0,1,1],[1,1,1],[1,1,0],[0,1,0]]);for(const [dx,dz,n,v] of sides){const other=(x+dx< -R||x+dx>=R||z+dz< -R||z+dz>=R)?0:height(x+dx,z+dz);for(let y=other;y<h;y++)face(y===h-1?1:2,x,y,z,n,v);}}if(x%8===0)await new Promise(r=>requestAnimationFrame(r));}
- for(let k=0;k<3;k++){const d=data[k],g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(d.p,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(d.n,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(d.uv,2));terrain.add(new THREE.Mesh(g,mats[k]));}for(const mesh of old){terrain.remove(mesh);mesh.geometry.dispose();}terrain.updateMatrixWorld(true);}await rebuild();
+ const generatorVersion=config.generatorVersion??1, generator=createGenerator(config.seed,generatorVersion);
+ let db;
+ try {
+ db=await openChunkDB();
+ await migrateChunks(db,config.id,generator.migrate(config.edits));
+ const mats=[],materialIds=new Map(),textureIds=new Map();
+ for(const block of BLOCKS){
+  const ids={};for(const face of ["top","side","bottom"]){
+   const url=block.textures[face]||block.textures.all;
+   if(!textureIds.has(url.href)){
+    const tex=new THREE.CanvasTexture(await blockCanvas(url));tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;
+    textureIds.set(url.href,mats.length);mats.push(new THREE.MeshLambertMaterial({map:tex}));
+   }ids[face]=textureIds.get(url.href);
+  }materialIds.set(block.numericId,ids);
+ }
+ const materialFor=(id,dy)=>{const m=materialIds.get(id)||materialIds.get(GRASS);return m[dy>0?"top":dy<0?"bottom":"side"];};
+ const terrain=new THREE.Group();scene.add(terrain);
+ const chunks=new Map(),dirtyMeshes=new Set(),pending=new Set();
+ let loading=false,streamStopped=false,storageError=null,streamError=null,distance=renderDistance(window.craftSettings?.renderDistance);
+ function chunkAt(x,z){return chunks.get(key(chunkCoord(x),chunkCoord(z)));}
+ function blockAt(x,y,z){if(y<0||y>=HEIGHT)return 0;return chunkAt(x,z)?.voxels[index(local(x),y,local(z))]||0;}
+ function solid(x,y,z){return y<0||(!chunkAt(x,z))||!!blockAt(x,y,z);}
+ function mark(cx,cz){for(const [dx,dz] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const k=key(cx+dx,cz+dz);if(chunks.has(k))dirtyMeshes.add(k);}}
+ function removeMesh(c){if(c.mesh){terrain.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null;}}
+ function rebuild(c){
+  const groups=meshChunk(c.voxels,(x,y,z)=>blockAt(c.cx*SIZE+x,y,c.cz*SIZE+z),materialFor);
+  const p=[],n=[],uv=[],indices=[],g=new THREE.BufferGeometry();
+  for(const [mat,data] of groups){const start=p.length/3,offset=indices.length;for(const value of data.p)p.push(value);for(const value of data.n)n.push(value);for(const value of data.uv)uv.push(value);for(const i of data.i)indices.push(i+start);g.addGroup(offset,data.i.length,mat);}
+  removeMesh(c);
+  if(indices.length){g.setAttribute("position",new THREE.Float32BufferAttribute(p,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(n,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeBoundingSphere();c.mesh=new THREE.Mesh(g,mats);c.mesh.position.set(c.cx*SIZE,0,c.cz*SIZE);terrain.add(c.mesh);}else g.dispose();
+ }
+ async function load(cx,cz){
+  const k=key(cx,cz);if(chunks.has(k)||streamStopped)return;
+  const edits=await readChunk(db,config.id,k);if(streamStopped||chunks.has(k))return;
+  const base=generator.generate(cx,cz),voxels=base.slice();
+  for(const [i,id] of edits)if(Number.isInteger(i)&&i>=0&&i<voxels.length&&(id===0||materialIds.has(id)))voxels[i]=id;
+  chunks.set(k,{cx,cz,base,voxels,edits,revision:0,saved:0,mesh:null});mark(cx,cz);
+ }
+ function saveChunk(c){
+  const revision=c.revision;
+  let task;
+  task=writeChunk(db,config.id,key(c.cx,c.cz),c.edits).then(()=>{c.saved=Math.max(c.saved,revision);},error=>{storageError=error;document.getElementById("save-error").textContent="Chunk save failed: "+error.message;}).finally(()=>pending.delete(task));
+  pending.add(task);
+ }
+ async function flush(){
+  storageError=null;
+  for(const c of chunks.values())if(c.saved!==c.revision)saveChunk(c);
+  await Promise.all([...pending]);
+  if(storageError||[...chunks.values()].some(c=>c.saved!==c.revision))throw storageError||Error("Chunk changes not saved.");
+ }
+ function setBlock(x,y,z,id){
+  const c=chunkAt(x,z);if(!c||y<0||y>=HEIGHT)return false;
+  const i=index(local(x),y,local(z));if(c.voxels[i]===id)return false;
+  c.voxels[i]=id;if(c.base[i]===id)c.edits.delete(i);else c.edits.set(i,id);
+  c.revision++;saveChunk(c);
+  const lx=local(x),lz=local(z);
+  for(const [dx,dz] of [[lx===0?-1:0,0],[lx===SIZE-1?1:0,0],[0,lz===0?-1:0],[0,lz===SIZE-1?1:0]])if(dx||dz){const k=key(c.cx+dx,c.cz+dz);if(chunks.has(k))dirtyMeshes.add(k);}
+  // Immediate rebuild for the edited chunk; adjacent boundary meshes follow.
+  rebuild(c);dirtyMeshes.delete(key(c.cx,c.cz));return true;
+ }
+ function positions(cx,cz,r){const list=[];for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++)list.push([cx+dx,cz+dz]);return list.sort((a,b)=>Math.max(Math.abs(a[0]-cx),Math.abs(a[1]-cz))-Math.max(Math.abs(b[0]-cx),Math.abs(b[1]-cz))||Math.hypot(a[0]-cx,a[1]-cz)-Math.hypot(b[0]-cx,b[1]-cz));}
+ const savedPosition=config.player?.position;
+ const validPosition=Array.isArray(savedPosition)&&savedPosition.length===3&&savedPosition.every(Number.isFinite)&&Math.abs(savedPosition[0])<1e8&&Math.abs(savedPosition[2])<1e8;
+ const spawnX=validPosition?savedPosition[0]:.5,spawnZ=validPosition?savedPosition[2]:.5;
+ const initial=positions(chunkCoord(spawnX),chunkCoord(spawnZ),distance);
+ for(let i=0;i<initial.length;i++){await load(...initial[i]);onProgress((i+1)/initial.length*.65);await new Promise(r=>requestAnimationFrame(r));}
+ let built=0;for(const c of chunks.values()){rebuild(c);dirtyMeshes.delete(key(c.cx,c.cz));onProgress(.65+(++built/chunks.size)*.35);await new Promise(r=>requestAnimationFrame(r));}
+ let streamCenter="",loadQueue=[];
+ function stream(){
+  if(streamStopped)return;
+  const cx=chunkCoord(camera.position.x),cz=chunkCoord(camera.position.z),center=key(cx,cz)+":"+distance;
+  if(streamCenter!==center){
+   streamCenter=center;loadQueue=positions(cx,cz,distance).filter(([x,z])=>!chunks.has(key(x,z)));streamError=null;
+   for(const [k,c] of chunks)if(Math.max(Math.abs(c.cx-cx),Math.abs(c.cz-cz))>distance&&c.saved===c.revision){removeMesh(c);chunks.delete(k);dirtyMeshes.delete(k);mark(c.cx,c.cz);}
+  }
+  // Release chunks which were waiting for an outstanding write.
+  for(const [k,c] of chunks)if(Math.max(Math.abs(c.cx-cx),Math.abs(c.cz-cz))>distance&&c.saved===c.revision){removeMesh(c);chunks.delete(k);dirtyMeshes.delete(k);mark(c.cx,c.cz);}
+  if(dirtyMeshes.size){const k=dirtyMeshes.values().next().value;dirtyMeshes.delete(k);const c=chunks.get(k);if(c)rebuild(c);return;}
+  if(!loading&&!streamError&&loadQueue.length){
+   const coords=loadQueue.shift();loading=true;
+   load(...coords).catch(error=>{streamError=error;document.getElementById("save-error").textContent="Chunk load failed: "+error.message;}).finally(()=>{loading=false;});
+  }
+ }
  const outline=new THREE.Group();const edgeMaterial=new THREE.MeshBasicMaterial({color:0x101010,transparent:true,opacity:.9,depthWrite:false});const edgeGeometry=new THREE.BoxGeometry(1.012,.014,.014);for(let axis=0;axis<3;axis++){for(const a of [-.503,.503])for(const b of [-.503,.503]){const edge=new THREE.Mesh(edgeGeometry,edgeMaterial);if(axis===0)edge.position.set(0,a,b);if(axis===1){edge.rotation.z=Math.PI/2;edge.position.set(a,0,b);}if(axis===2){edge.rotation.y=Math.PI/2;edge.position.set(a,b,0);}edge.renderOrder=2;outline.add(edge);}}scene.add(outline);outline.visible=false;
  const crackCanvas=document.createElement("canvas");crackCanvas.width=crackCanvas.height=32;const ctx=crackCanvas.getContext("2d");const crackTex=new THREE.CanvasTexture(crackCanvas);crackTex.magFilter=THREE.NearestFilter;const crack=new THREE.Mesh(new THREE.BoxGeometry(1.008,1.008,1.008),new THREE.MeshBasicMaterial({map:crackTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));scene.add(crack);crack.visible=false;
- const ray=new THREE.Raycaster();ray.far=5;let target=null,held=false,breaking=0,lastBlock="",busy=false;
- function pick(){camera.updateMatrixWorld(true);const dir=new THREE.Vector3();camera.getWorldDirection(dir);let prev=camera.position.clone().floor();for(let t=.05;t<=5;t+=.025){const p=camera.position.clone().addScaledVector(dir,t).floor();if(p.x>=-R&&p.x<R&&p.z>=-R&&p.z<R&&p.y>=0&&p.y<height(p.x,p.z)){const n=prev.clone().sub(p);target={p,n};outline.position.copy(p).addScalar(.5);outline.visible=true;return;}prev=p;}target=null;outline.visible=false;}
+ let target=null,held=false,breaking=0,lastBlock="";
+ const dir=new THREE.Vector3();
+ function pick(){camera.updateMatrixWorld(true);camera.getWorldDirection(dir);const hit=raycast(camera.position,dir,blockAt);if(hit){target={p:new THREE.Vector3(hit.p.x,hit.p.y,hit.p.z),n:new THREE.Vector3(hit.n.x,hit.n.y,hit.n.z)};outline.position.copy(target.p).addScalar(.5);outline.visible=true;}else{target=null;outline.visible=false;}}
  const debris=[];const debrisGeometry=new THREE.BoxGeometry(.085,.085,.085);
- function burst(p,grass){if(window.craftSettings?.particles===false)return;for(let i=0;i<28;i++){const kind=grass?(i%3===0?0:1):2;const tex=mats[kind].map;const c=tex.image.getContext("2d");const x=Math.floor(Math.random()*16),y=Math.floor(Math.random()*16);const rgba=c.getImageData(x,y,1,1).data;const material=new THREE.MeshLambertMaterial({color:new THREE.Color().setRGB(rgba[0]/255,rgba[1]/255,rgba[2]/255,THREE.SRGBColorSpace)});const mesh=new THREE.Mesh(debrisGeometry,material);mesh.position.set(p.x+.15+Math.random()*.7,p.y+.15+Math.random()*.7,p.z+.15+Math.random()*.7);mesh.scale.setScalar(.6+Math.random()*.9);scene.add(mesh);debris.push({mesh,v:new THREE.Vector3((Math.random()-.5)*3.8,1+Math.random()*3,(Math.random()-.5)*3.8),spin:new THREE.Vector3(Math.random()*9,Math.random()*9,Math.random()*9),age:0,life:.45+Math.random()*.35});}while(debris.length>224){const d=debris.shift();scene.remove(d.mesh);d.mesh.material.dispose();}}
- function updateDebris(dt){for(let i=debris.length-1;i>=0;i--){const d=debris[i];d.age+=dt;d.v.y-=12*dt;d.mesh.position.addScaledVector(d.v,dt);d.mesh.rotation.x+=d.spin.x*dt;d.mesh.rotation.y+=d.spin.y*dt;const p=d.mesh.position;const floor=height(Math.floor(p.x),Math.floor(p.z));if(p.y<floor+.045&&d.v.y<0){p.y=floor+.045;d.v.y*=-.2;d.v.x*=.6;d.v.z*=.6;}if(d.age>d.life*.65)d.mesh.scale.multiplyScalar(Math.exp(-dt*8));if(d.age>=d.life){scene.remove(d.mesh);d.mesh.material.dispose();debris.splice(i,1);}}}
- async function edit(place){if(!target||busy)return;const p=target.p.clone();if(place)p.add(target.n);const x=p.x,z=p.z;if(x< -R||x>=R||z< -R||z>=R)return;const h=height(x,z);if(place){if(p.y!==h||Math.abs(camera.position.x-x-.5)<.8&&Math.abs(camera.position.z-z-.5)<.8&&p.y+1>camera.position.y-1.62+.06&&p.y<camera.position.y+.2)return;edits.set(x+","+z,h+1);}else{if(p.y!==h-1||h<=1)return;edits.set(x+","+z,h-1);burst(p,true);}busy=true;try{await rebuild();}finally{busy=false;}}
+ function burst(p,id){if(window.craftSettings?.particles===false)return;for(let i=0;i<28;i++){const kind=materialFor(id,i%3===0?1:0);const tex=mats[kind].map;const c=tex.image.getContext("2d");const x=Math.floor(Math.random()*16),y=Math.floor(Math.random()*16);const rgba=c.getImageData(x,y,1,1).data;const material=new THREE.MeshLambertMaterial({color:new THREE.Color().setRGB(rgba[0]/255,rgba[1]/255,rgba[2]/255,THREE.SRGBColorSpace)});const mesh=new THREE.Mesh(debrisGeometry,material);mesh.position.set(p.x+.15+Math.random()*.7,p.y+.15+Math.random()*.7,p.z+.15+Math.random()*.7);mesh.scale.setScalar(.6+Math.random()*.9);scene.add(mesh);debris.push({mesh,v:new THREE.Vector3((Math.random()-.5)*3.8,1+Math.random()*3,(Math.random()-.5)*3.8),spin:new THREE.Vector3(Math.random()*9,Math.random()*9,Math.random()*9),age:0,life:.45+Math.random()*.35});}while(debris.length>224){const d=debris.shift();scene.remove(d.mesh);d.mesh.material.dispose();}}
+ function updateDebris(dt){for(let i=debris.length-1;i>=0;i--){const d=debris[i];d.age+=dt;d.v.y-=12*dt;d.mesh.position.addScaledVector(d.v,dt);d.mesh.rotation.x+=d.spin.x*dt;d.mesh.rotation.y+=d.spin.y*dt;const p=d.mesh.position;const y=Math.floor(p.y-.045);if(blockAt(Math.floor(p.x),y,Math.floor(p.z))&&d.v.y<0){p.y=y+1.045;d.v.y*=-.2;d.v.x*=.6;d.v.z*=.6;}if(d.age>d.life*.65)d.mesh.scale.multiplyScalar(Math.exp(-dt*8));if(d.age>=d.life){scene.remove(d.mesh);d.mesh.material.dispose();debris.splice(i,1);}}}
+ function edit(place){if(!target)return;const p=target.p.clone();if(place)p.add(target.n);const {x,y,z}=p;if(!chunkAt(x,z)||y<1||y>=HEIGHT)return;
+  if(place){if(!target.n.lengthSq()||blockAt(x,y,z)||intersectsPlayer(camera.position,x,y,z))return;setBlock(x,y,z,GRASS);}
+  else{const id=blockAt(x,y,z);if(id&&setBlock(x,y,z,0))burst(p,id);}
+ }
  function mouseDown(e){if(document.pointerLockElement!==canvas)return;if(e.button===0){held=true;breaking=0;}if(e.button===2){pick();edit(true); }}
  function mouseUp(e){if(e.button===0){held=false;breaking=0;crack.visible=false;}}
  function context(e){e.preventDefault();}
  function drawCrack(t){ctx.clearRect(0,0,32,32);const paths=[[[15,14],[11,10],[11,7],[6,4],[5,0]],[[15,14],[20,12],[23,7],[28,6],[31,2]],[[15,14],[14,20],[9,23],[8,28],[3,31]],[[15,14],[21,19],[25,19],[28,24],[31,25]],[[11,10],[6,11],[3,8],[0,9]],[[20,12],[23,15],[29,14],[31,16]],[[14,20],[17,25],[16,31]],[[25,19],[24,25],[27,29]],[[9,23],[4,21],[0,23]],[[23,7],[20,3],[21,0]]];const count=Math.ceil(t*paths.length);for(let i=0;i<count;i++){const path=paths[i];for(let k=1;k<path.length;k++){const [x,y]=path[k-1], [a,b]=path[k];const steps=Math.max(Math.abs(a-x),Math.abs(b-y));for(let n=0;n<=steps;n++){const px=Math.round(x+(a-x)*n/steps),py=Math.round(y+(b-y)*n/steps);ctx.fillStyle="rgba(0,0,0,.95)";ctx.fillRect(px,py,1,1);}}}crackTex.needsUpdate=true;}
- const keys=new Set();let lastRender=0;let yaw=0,pitch=0,vy=0,grounded=false,active=false,raf=0,last=0;camera.position.set(.5,height(0,0)+1.62,.5);if(config.player){camera.position.fromArray(config.player.position);yaw=config.player.yaw||0;pitch=config.player.pitch||0;camera.rotation.set(pitch,yaw,0);}camera.updateMatrixWorld(true);
- function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*(window.craftSettings?.resolution??100)/100);scene.fog=window.craftSettings?.fog===false?null:new THREE.Fog(0x89b8e8,35,85);const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+ const keys=new Set();let lastRender=0;let yaw=0,pitch=0,vy=0,grounded=false,active=false,raf=0,last=0;
+ function safeSpawn(){let y=HEIGHT;while(y>0&&!blockAt(Math.floor(spawnX),y-1,Math.floor(spawnZ)))y--;camera.position.set(spawnX,y+EYE,spawnZ);while(collides(camera.position,solid)&&camera.position.y<HEIGHT+EYE+2)camera.position.y+=1;}
+ safeSpawn();if(validPosition){camera.position.fromArray(savedPosition);if(camera.position.y<1||camera.position.y>HEIGHT+100||collides(camera.position,solid))safeSpawn();yaw=Number(config.player.yaw)||0;pitch=Number(config.player.pitch)||0;}
+ camera.rotation.set(pitch,yaw,0);camera.updateMatrixWorld(true);
+ function resize(){distance=renderDistance(window.craftSettings?.renderDistance);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*(window.craftSettings?.resolution??100)/100);const far=distance*SIZE;scene.fog=window.craftSettings?.fog===false?null:new THREE.Fog(0x89b8e8,far*.56,far);camera.far=(distance+2)*SIZE*1.5;const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
  function down(e){if(!active||document.pointerLockElement!==canvas)return;if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","ControlLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
  function up(e){keys.delete(e.code);}
  function look(e){if(document.pointerLockElement!==canvas)return;const sensitivity=(window.craftSettings?.sensitivity??100)/100;yaw-=e.movementX*.002*sensitivity;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002*sensitivity*(window.craftSettings?.invertY?-1:1),-1.55,1.55);camera.rotation.set(pitch,yaw,0);}
  function lock(){if(document.pointerLockElement!==canvas)canvas.requestPointerLock();}
  function clear(){keys.clear();held=false;breaking=0;crack.visible=false;}
- function floorAt(x,z){let h=0;for(const dx of [-.25,.25])for(const dz of [-.25,.25])h=Math.max(h,height(Math.floor(x+dx),Math.floor(z+dz)));return h;}
- function frame(now){if(!active)return;if(document.pointerLockElement!==canvas){last=now;if(now-lastRender>=1000/(window.craftSettings?.fps??60)-1){renderer.render(scene,camera);lastRender=now;}raf=requestAnimationFrame(frame);return;}const dt=Math.min(.035,(now-last)/1000||0);last=now;const p=camera.position;let x=(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),z=(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0);const len=Math.hypot(x,z)||1;const sprint=(keys.has("ShiftLeft")||keys.has("ControlLeft"))&&keys.has("KeyW");const speed=sprint?6.2:4.3;const baseFov=window.craftSettings?.fov??75;const fov=baseFov+(sprint&&window.craftSettings?.sprintFov!==false?5:0);camera.fov=THREE.MathUtils.lerp(camera.fov,fov,1-Math.exp(-dt*12));camera.updateProjectionMatrix();const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/len*speed*dt,dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len*speed*dt;if(grounded&&keys.has("Space")){vy=8.9;grounded=false;}vy-=30*dt;const previousFeet=p.y-1.62;p.y+=vy*dt;const nx=THREE.MathUtils.clamp(p.x+dx,-R+.4,R-.4),nz=THREE.MathUtils.clamp(p.z+dz,-R+.4,R-.4);if(floorAt(nx,p.z)<=Math.max(previousFeet,p.y-1.62)+.025)p.x=nx;if(floorAt(p.x,nz)<=Math.max(previousFeet,p.y-1.62)+.025)p.z=nz;const floor=floorAt(p.x,p.z)+1.62;if(p.y<=floor){p.y=floor;vy=0;grounded=true;}else grounded=false;if(!busy)pick();const id=target?target.p.toArray().join(","):"";if(id!==lastBlock){breaking=0;lastBlock=id;}if(held&&target&&!busy){breaking+=dt/(config.mode==="Creative"?.08:.65);crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;updateDebris(dt);renderer.render(scene,camera);raf=requestAnimationFrame(frame);}
+ function frame(now){
+  if(!active)return;stream();
+  const dt=Math.min(.035,(now-last)/1000||0);last=now;
+  if(document.pointerLockElement===canvas){
+   const p=camera.position,x=(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),z=(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0),len=Math.hypot(x,z)||1;
+   const sprint=(keys.has("ShiftLeft")||keys.has("ControlLeft"))&&keys.has("KeyW"),speed=sprint?6.2:4.3;
+   const baseFov=window.craftSettings?.fov??75,fov=baseFov+(sprint&&window.craftSettings?.sprintFov!==false?5:0);
+   camera.fov=THREE.MathUtils.lerp(camera.fov,fov,1-Math.exp(-dt*12));camera.updateProjectionMatrix();
+   const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/len*speed*dt,dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len*speed*dt;
+   if(grounded&&keys.has("Space")){vy=8.9;grounded=false;}
+   vy-=30*dt;const verticalHit=moveAxis(p,"y",vy*dt,solid);grounded=verticalHit&&vy<0;if(verticalHit)vy=0;
+   moveAxis(p,"x",dx,solid);moveAxis(p,"z",dz,solid);
+   pick();const id=target?target.p.toArray().join(","):"";if(id!==lastBlock){breaking=0;lastBlock=id;}
+   if(held&&target){breaking+=dt/(config.mode==="Creative"?.08:.65);crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
+   updateDebris(dt);
+  }
+  if(now-lastRender>=1000/(window.craftSettings?.fps??60)-1){renderer.render(scene,camera);lastRender=now;}raf=requestAnimationFrame(frame);
+ }
  resize();renderer.compile(scene,camera);renderer.render(scene,camera);
- return {applySettings(){resize();},snapshot(){return {edits:[...edits],player:{position:camera.position.toArray(),yaw,pitch}};},resume(){lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);raf=requestAnimationFrame(frame);},dispose(){active=false;cancelAnimationFrame(raf);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);edgeMaterial.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
+ return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{position:camera.position.toArray(),yaw,pitch}};},resume(){lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);raf=requestAnimationFrame(frame);},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
+ }catch(error){db?.close();renderer.dispose();throw error;}
 }
