@@ -134,3 +134,5 @@
 
 /* Temporary development shortcut; remove before public release. */
 #skip:not([hidden]){display:block!important;position:fixed;bottom:18px;right:18px;left:auto;top:auto;z-index:9999;opacity:.85;pointer-events:auto;font:12px monospace;padding:10px 14px;background:#17151e;color:#ddd;border:1px solid #736185;border-radius:4px}#skip:not([hidden]):hover{opacity:1;background:#332444}#skip[hidden],.is-next #skip{display:none!important}
+
+.world-body{width:min(100%,550px);min-height:250px}.world-body section{gap:14px}.world-body .craft-button{min-height:54px;font-size:20px}.world-body input{min-height:52px;font-size:19px}.world-tabs .craft-button{min-height:46px;font-size:19px}.world-actions .craft-button{min-height:52px;font-size:20px}@media(max-height:650px){.world-body{min-height:0}.world-body section{gap:8px}.world-body .craft-button,.world-body input{min-height:40px;font-size:16px}.world-actions .craft-button{min-height:40px;font-size:17px}}
