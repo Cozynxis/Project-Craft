@@ -1,0 +1,10 @@
+{
+  "id": "wood",
+  "name": "Wood Log",
+  "solid": true,
+  "textures": {
+    "top": "top.svg",
+    "bottom": "top.svg",
+    "side": "side.svg"
+  }
+}

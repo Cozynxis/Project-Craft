@@ -1,0 +1,10 @@
+{
+  "id": "grass",
+  "name": "Grass Block",
+  "solid": true,
+  "textures": {
+    "top": "top.svg",
+    "side": "side.svg",
+    "bottom": "../Dirt/texture.svg"
+  }
+}

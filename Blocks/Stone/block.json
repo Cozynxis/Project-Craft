@@ -1,0 +1,8 @@
+{
+  "id": "stone",
+  "name": "Stone",
+  "solid": true,
+  "textures": {
+    "all": "texture.svg"
+  }
+}

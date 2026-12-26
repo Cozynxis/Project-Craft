@@ -1,0 +1,8 @@
+{
+  "id": "dirt",
+  "name": "Dirt",
+  "solid": true,
+  "textures": {
+    "all": "texture.svg"
+  }
+}

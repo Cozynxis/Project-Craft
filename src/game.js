@@ -1,4 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import {blocks,blockCanvas} from "../Blocks/registry.js";
 export async function prepareGame(canvas, config) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x89b8e8);scene.fog=new THREE.Fog(0x89b8e8,35,85);
@@ -9,8 +10,8 @@ export async function prepareGame(canvas, config) {
  function noise(x,z){const a=Math.floor(x),b=Math.floor(z),u=x-a,v=z-b,s=u*u*(3-2*u),t=v*v*(3-2*v);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(hash(a,b),hash(a+1,b),s),THREE.MathUtils.lerp(hash(a,b+1),hash(a+1,b+1),s),t);}
  const R=48;const edits=new Map(config.edits||[]);function baseHeight(x,z){return Math.floor(4+noise(x/18,z/18)*6+noise(x/7,z/7)*2);}
  function height(x,z){return edits.get(x+","+z)??baseHeight(x,z);}
- function texture(kind){const cv=document.createElement("canvas");cv.width=cv.height=16;const ctx=cv.getContext("2d");for(let y=0;y<16;y++)for(let x=0;x<16;x++){const grass=kind===0||(kind===1&&y<3+Math.floor(hash(x,0)*2));const base=grass?[82,138,46]:[110,74,43];const n=.78+hash(x+kind*20,y)*.4;ctx.fillStyle="rgb("+base.map(v=>Math.round(v*n)).join(",")+")";ctx.fillRect(x,y,1,1);}const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;return tex;}
- const mats=[0,1,2].map(k=>new THREE.MeshLambertMaterial({map:texture(k)}));
+ async function texture(kind){const cv=await blockCanvas([blocks.grass.top,blocks.grass.side,blocks.dirt.all][kind]);const tex=new THREE.CanvasTexture(cv);tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;return tex;}
+ const mats=await Promise.all([0,1,2].map(async k=>new THREE.MeshLambertMaterial({map:await texture(k)})));
  const data=Array.from({length:3},()=>({p:[],n:[],uv:[]}));
  function face(k,x,y,z,n,verts){const d=data[k];const uv=[[0,0],[1,0],[1,1],[0,1]];for(const i of [0,1,2,0,2,3]){const v=verts[i];d.p.push(x+v[0],y+v[1],z+v[2]);d.n.push(...n);d.uv.push(...uv[i]);}}
  const sides=[[1,0,[1,0,0],[[1,0,1],[1,0,0],[1,1,0],[1,1,1]]],[-1,0,[-1,0,0],[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]],[0,1,[0,0,1],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]],[0,-1,[0,0,-1],[[1,0,0],[0,0,0],[0,1,0],[1,1,0]]]];
