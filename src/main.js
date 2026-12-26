@@ -1,5 +1,9 @@
+import { createVoxelRenderer } from "./voxels.js";
 const $ = (selector) => document.querySelector(selector);
 const root = $("#intro");
+const loading = $("#loading-scene");
+let voxels; try { voxels = createVoxelRenderer($("#voxel-canvas")); } catch (error) { console.warn("WebGL unavailable", error); }
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const progress = $("#loading-track");
 const fill = $("#loading-fill");
 const percent = $("#loading-percent");
@@ -79,8 +83,13 @@ function showStudio() {
   setProgress(100);
   root.classList.add("is-blackout");
   schedule(() => {
+    voxels?.stop();
+    loading.hidden = true;
+    loading.setAttribute("aria-hidden", "true");
     studio.setAttribute("aria-hidden", "false");
     root.classList.add("is-studio");
+    // Keep the black cover until the loading scene has been removed from layout.
+    void loading.offsetHeight;
     root.classList.remove("is-blackout");
     state = "studio";
     playReveal();
@@ -91,6 +100,9 @@ function showNext() {
   if (state === "next") return;
   cancelAll();
   state = "next";
+  voxels?.stop();
+  loading.hidden = true;
+  loading.setAttribute("aria-hidden", "true");
   stopReveal();
   next.setAttribute("aria-hidden", "false");
   studio.setAttribute("aria-hidden", "true");
@@ -102,6 +114,9 @@ function showNext() {
 function start() {
   cancelAll();
   state = "loading";
+  loading.hidden = false;
+  loading.setAttribute("aria-hidden", "false");
+  if (!reducedMotion) voxels?.start();
   stopReveal();
   revealPlayed = false;
   audioBlocked = false;
