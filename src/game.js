@@ -1,6 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js";
-import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=43";
+import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=45";
+import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=45";
 import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js?v=43";
 export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -22,7 +22,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    }ids[face]=textureIds.get(url.href);
   }materialIds.set(block.numericId,ids);
  }
- const materialFor=(id,dy)=>{const m=materialIds.get(id)||materialIds.get(GRASS);return m[dy>0?"top":dy<0?"bottom":"side"];};
+ const materialFor=(id,dy)=>{const m=materialIds.get(id);if(!m)throw Error('Missing block material '+id);return m[dy>0?"top":dy<0?"bottom":"side"];};
  const terrain=new THREE.Group();scene.add(terrain);
  const chunks=new Map(),dirtyMeshes=new Set(),pending=new Set();
  let loading=false,streamStopped=false,storageError=null,streamError=null,distance=renderDistance(window.craftSettings?.renderDistance);

@@ -47,9 +47,17 @@ export function createGenerator(seedText,version=2){
    if(hash(gx,gz,901)>.55)continue;
    const wx=gx*12+3+Math.floor(hash(gx,gz,902)*6),wz=gz*12+3+Math.floor(hash(gx,gz,903)*6),h=height(wx,wz);
    if(h>HEIGHT-10||Math.abs(height(wx+2,wz)-h)>4||Math.abs(height(wx,wz+2)-h)>4)continue;
-   const tall=4+Math.floor(hash(gx,gz,904)*4),radius=2+Math.floor(hash(gx,gz,905)*2);
+   const tall=4+Math.floor(hash(gx,gz,904)*3);
    function put(x,y,z,id){const lx=x-cx*SIZE,lz=z-cz*SIZE;if(lx<0||lx>=SIZE||lz<0||lz>=SIZE||y<0||y>=HEIGHT)return;const i=index(lx,y,lz);if(voxels[i]===0||(id===4&&voxels[i]===5))voxels[i]=id;}
-   for(let y=-2;y<=1;y++){const rr=y===1?1:y===-2?radius-1:radius;for(let dz=-rr;dz<=rr;dz++)for(let dx=-rr;dx<=rr;dx++){if(Math.abs(dx)+Math.abs(dz)>rr*1.6||hash(wx+dx,wz+dz,906+y)<.10)continue;put(wx+dx,h+tall-1+y,wz+dz,5);}}
+   // Classic oak silhouette: two broad lower layers, narrower upper layer, cross-shaped cap.
+   for(let layer=-2;layer<=1;layer++){
+    const rr=layer<0?2:1;
+    for(let dz=-rr;dz<=rr;dz++)for(let dx=-rr;dx<=rr;dx++){
+     const corner=Math.abs(dx)===rr&&Math.abs(dz)===rr;
+     if(corner&&(layer===1||hash(wx+dx,wz+dz,906+layer)<.65))continue;
+     put(wx+dx,h+tall-1+layer,wz+dz,5);
+    }
+   }
    for(let y=0;y<tall;y++)put(wx,h+y,wz,4);
   }
   return voxels;
