@@ -62,3 +62,28 @@
 @keyframes minimal-reveal{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 #skip{display:none}
 @media(prefers-reduced-motion:reduce){.voxel{display:none}}
+
+
+/* Solid six-sided voxel geometry and pixel loading bar */
+.loading-content{bottom:7%;width:min(720px,82vw)}
+.loading-track{height:20px;border:3px solid #a6a6aa;border-radius:0;background:#222226;padding:3px;box-shadow:4px 4px 0 #000}
+.loading-fill{border-radius:0;background:repeating-linear-gradient(90deg,#e7e7e7 0 12px,#bdbdbd 12px 15px);box-shadow:inset 0 3px #fff5;transition:width 80ms steps(5,end)}
+.loading-art{perspective:850px;perspective-origin:50% 50%}
+.voxel{width:80px;height:80px;transform-style:preserve-3d;filter:none}
+.voxel i,.voxel b,.voxel em,.voxel .face{position:absolute;inset:0;width:80px;height:80px;display:block;backface-visibility:hidden;border:0;background-size:16px 16px,24px 24px,100% 100%}
+.voxel i{transform:translateZ(40px)}
+.voxel b{transform:rotateY(90deg) translateZ(40px)}
+.voxel em{transform:rotateX(90deg) translateZ(40px)}
+.voxel .face-back{transform:rotateY(180deg) translateZ(40px);background-image:var(--side)}
+.voxel .face-left{transform:rotateY(-90deg) translateZ(40px);background-image:var(--side);filter:brightness(.72)}
+.voxel .face-bottom{transform:rotateX(-90deg) translateZ(40px);background-image:var(--bottom);filter:brightness(.65)}
+.voxel{--side:conic-gradient(#fff1 25%,#0002 0 50%,#fff1 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#6f9845 0 24%,#795639 24% 100%);--bottom:conic-gradient(#fff1 25%,#0002 0 50%,#fff1 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#795639,#62432c)}
+.voxel--two{--side:conic-gradient(#fff1 25%,#0002 0 50%,#fff1 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#77777a,#525257);--bottom:var(--side)}
+.voxel--three{--side:conic-gradient(#fff1 25%,#0002 0 50%,#fff1 0 75%,transparent 0),conic-gradient(#0002 25%,transparent 0 50%,#0001 0 75%,transparent 0),linear-gradient(#a37a4d,#795333);--bottom:var(--side)}
+.voxel{animation-name:solid-flight;animation-duration:5.8s}
+@keyframes solid-flight{0%{opacity:0;transform:translate3d(0,0,0) rotateX(-20deg) rotateY(-35deg) rotateZ(-8deg) scale(var(--scale))}5%{opacity:1}44%{opacity:1}50%,100%{opacity:0;transform:translate3d(calc(100vw + 240px),-45px,0) rotateX(155deg) rotateY(325deg) rotateZ(35deg) scale(var(--scale))}}
+.studio-name{font-size:clamp(44px,8vw,100px);font-weight:700;letter-spacing:-.055em;color:#fff;text-shadow:0 0 16px #a764ff55,0 0 65px #6928b377}
+.ambient--one{width:min(90vw,1050px);height:min(55vw,600px);background:radial-gradient(ellipse,#43156b 0%,#210b38 32%,#0b0412 55%,transparent 74%);filter:blur(48px);animation:cinematic-glow 4.5s ease both}
+.is-studio .studio-content{animation:cinematic-type 2.2s cubic-bezier(.16,1,.3,1) both}
+@keyframes cinematic-type{0%{opacity:0;transform:scale(1.16);filter:blur(16px);letter-spacing:.1em}45%{opacity:1;filter:blur(0)}100%{opacity:1;transform:scale(1);filter:blur(0)}}
+@keyframes cinematic-glow{0%{opacity:0;transform:translate(-50%,-50%) scale(.65)}45%{opacity:.95}100%{opacity:.65;transform:translate(-50%,-50%) scale(1.12)}}
