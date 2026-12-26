@@ -1,5 +1,5 @@
-import {createInventory} from "./Inventory/Inventory.js?v=76";
-import {createItemDrops} from "./Inventory/ItemDrops.js?v=74";
+import {createInventory} from "./Inventory/Inventory.js?v=77";
+import {createItemDrops} from "./Inventory/ItemDrops.js?v=77";
 import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=74";
 import {createBlockCracks} from "./World/BlockCracks.js?v=74";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
@@ -117,11 +117,12 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const iconCache=new Map();
  function cubeMaterials(id){const m=materialIds.get(id);return [mats[m.side],mats[m.side],mats[m.top],mats[m.bottom],mats[m.side],mats[m.side]];}
  function blockIcon(id){if(iconCache.has(id))return iconCache.get(id);const b=blockInfo(id),side=(b.textures.side||b.textures.all).href,top=(b.textures.top||b.textures.all).href;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 48 48");const faces=[[top,"matrix(1.25 .625 -1.25 .625 24 2)",1],[side,"matrix(1.25 .625 0 1.25 4 12)",.78],[side,"matrix(1.25 -.625 0 1.25 24 22)",.94]];for(const [url,transform,brightness] of faces){const img=document.createElementNS(svg.namespaceURI,"image");img.setAttribute("href",url);img.setAttribute("width","16");img.setAttribute("height","16");img.setAttribute("transform",transform);img.style.filter="brightness("+brightness+")";svg.append(img);}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}
+ function throwStack(id,count){const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const pos=camera.position.clone().addScaledVector(dir,.55);pos.y-=.45;spawnDrop(pos,id,dir.multiplyScalar(2.1).add(new THREE.Vector3(0,1.2,0)),1.25,count);}
  function dropSelected(){const s=slots[selectedSlot];if(!s)return;const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const pos=camera.position.clone().addScaledVector(dir,.55);pos.y-=.45;spawnDrop(pos,s.id,dir.multiplyScalar(2.1).add(new THREE.Vector3(0,1.2,0)),1.25);if(!creative){if(--s.count===0)slots[selectedSlot]=null;renderHotbar();}hand.swing(.22);}
  function renderHotbar(){hotbar.replaceChildren();slots.forEach((s,i)=>{const cell=document.createElement("div");cell.className="hotbar-slot"+(i===selectedSlot?" selected":"");const num=document.createElement("small");num.textContent=i+1;cell.append(num);if(s){cell.append(blockIcon(s.id).cloneNode(true));if(!creative){const count=document.createElement("span");count.textContent=s.count;cell.append(count);}}hotbar.append(cell);});hotbarName.textContent=slots[selectedSlot]?blockInfo(slots[selectedSlot].id).name:"";}
  function selectSlot(i){selectedSlot=(i+9)%9;renderHotbar();}
  function wheel(e){if(document.pointerLockElement!==canvas||!e.deltaY)return;e.preventDefault();selectSlot(selectedSlot+(e.deltaY>0?1:-1));}
- function collect(id){let s=[...slots,...storage].find(s=>s&&s.id===id&&s.count<64);if(s)s.count++;else{const dest=slots.includes(null)?slots:storage;const i=dest.indexOf(null);if(i<0)return false;dest[i]={id,count:1};}renderHotbar();return true;}
+ function collect(id,count=1){let remaining=count;for(const dest of [slots,storage])for(const s of dest){if(s?.id===id&&s.count<64){const n=Math.min(64-s.count,remaining);s.count+=n;remaining-=n;}}for(const dest of [slots,storage])for(let i=0;i<dest.length&&remaining;i++){if(!dest[i]){const n=Math.min(64,remaining);dest[i]={id,count:n};remaining-=n;}}if(remaining!==count){renderHotbar();inventory.refresh();}return count-remaining;}
  renderHotbar();
  function edit(place){if(!target)return;const p=target.p.clone();if(place)p.add(target.n);const {x,y,z}=p;if(!chunkAt(x,z)||y<1||y>=HEIGHT)return;
   if(place){if(!target.n.lengthSq()||blockAt(x,y,z)||intersectsPlayer(camera.position,x,y,z))return;const s=slots[selectedSlot];if(!s)return;if(setBlock(x,y,z,s.id)){hand.swing();if(!creative){if(--s.count===0)slots[selectedSlot]=null;renderHotbar();}}}
@@ -131,7 +132,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  function mouseUp(e){if(e.button===0){held=false;breaking=0;crack.visible=false;}}
  function context(e){e.preventDefault();}
  const drawCrack=createBlockCracks(ctx,crackTex);
- const inventory=createInventory({canvas,slots,storage,blockIcon,blockInfo,blocks:BLOCKS,creative,onChange:renderHotbar,onResume:()=>{try{Promise.resolve(lock()).catch(()=>{});}catch{}}});
+ const inventory=createInventory({canvas,slots,storage,blockIcon,blockInfo,blocks:BLOCKS,creative,onChange:renderHotbar,onDrop:throwStack,onResume:()=>{try{Promise.resolve(lock()).catch(()=>{});}catch{}}});
  const keys=new Set();let flying=false,lastSpace=-Infinity;const flightVelocity=new THREE.Vector3();
  const hand=createFirstPersonArm({THREE,renderer,camera,cubeMaterials,keys});
  const itemDrops=createItemDrops({THREE,scene,camera,cubeMaterials,chunkAt,solid,collect,EYE});const {spawnDrop,updateDrops}=itemDrops;let lastRender=0;let yaw=0,pitch=0,vy=0,grounded=false,active=false,raf=0,last=0;
