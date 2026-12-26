@@ -1,5 +1,5 @@
 // Dependency-free WebGL cube renderer.
-export function createVoxelRenderer(canvas) {
+export function createVoxelRenderer(canvas, mode = "loading") {
  const gl=canvas.getContext("webgl",{alpha:true,antialias:true});
  if(!gl)return {start(){},stop(){}};
  const shader=(type,source)=>{const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s};
@@ -14,6 +14,6 @@ export function createVoxelRenderer(canvas) {
  const u=Object.fromEntries(["angles","offset","size","aspect","kind"].map(n=>[n,gl.getUniformLocation(p,n)]));gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(0,0,0,0);
  let raf=0,active=false,origin=0;
  function draw(now){if(!active)return;const dpr=Math.min(devicePixelRatio||1,2),w=Math.max(1,Math.round(canvas.clientWidth*dpr)),h=Math.max(1,Math.round(canvas.clientHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1f(u.aspect,w/h);
- const t=(now-origin)/1000;for(let i=0;i<4;i++){const f=(t-i*.92+.6)%4.8;if(f<0||f>3.1)continue;const q=f/3.1;gl.uniform3f(u.offset,-1.35+q*2.7,.45-i*.29,0);gl.uniform3f(u.angles,.45+t*.9+i,t*1.35+i*.7,t*.32);gl.uniform1f(u.size,.20+i%2*.055);gl.uniform1f(u.kind,i%3);gl.drawArrays(gl.TRIANGLES,0,36)}raf=requestAnimationFrame(draw)}
+ const t=(now-origin)/1000;if(mode==="menu"){for(let i=0;i<12;i++){const f=(t*.075+i*.173)%1;gl.uniform3f(u.offset,-.94+((i*.38197)%1)*1.88,1.3-f*2.6,0);gl.uniform3f(u.angles,.5+t*.18+i,t*.24+i*.8,t*.09);gl.uniform1f(u.size,.13+(i%4)*.045);gl.uniform1f(u.kind,i%3);gl.drawArrays(gl.TRIANGLES,0,36)}raf=requestAnimationFrame(draw);return;}for(let i=0;i<4;i++){const f=(t-i*.92+.6)%4.8;if(f<0||f>3.1)continue;const q=f/3.1;gl.uniform3f(u.offset,-1.35+q*2.7,.45-i*.29,0);gl.uniform3f(u.angles,.45+t*.9+i,t*1.35+i*.7,t*.32);gl.uniform1f(u.size,.20+i%2*.055);gl.uniform1f(u.kind,i%3);gl.drawArrays(gl.TRIANGLES,0,36)}raf=requestAnimationFrame(draw)}
  return {start(){if(active)return;active=true;origin=performance.now();raf=requestAnimationFrame(draw)},stop(){active=false;cancelAnimationFrame(raf);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)}};
 }

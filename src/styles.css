@@ -96,3 +96,21 @@
 .studio-name{font-family:Outfit,system-ui,sans-serif;font-size:clamp(38px,7vw,92px);font-weight:750;letter-spacing:-.045em;line-height:1.15;color:#faf8ff;text-shadow:0 2px 0 #39214d,0 0 24px #9956d944,0 0 70px #6928b355}.studio-name span{font-weight:inherit;color:inherit}
 
 .studio-content{width:min(86vw,900px)}.studio-name{margin:0;width:100%;line-height:0}.studio-logo{display:block;width:100%;height:auto;object-fit:contain;mix-blend-mode:screen;filter:drop-shadow(0 0 18px #772ab344)}
+
+.scene--next{background:radial-gradient(ellipse at 50% 20%,#344b61,#202e38 45%,#10171e 100%);overflow:hidden}
+#menu-voxels,.menu-shade{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#menu-voxels{opacity:.55;filter:brightness(.85)}
+.menu-shade{background:radial-gradient(ellipse,transparent 15%,#080d1455 100%);}
+.craft-menu{position:relative;z-index:2;width:min(92vw,800px);height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(35px,8vh,85px);padding-bottom:8vh}
+.craft-brand{text-align:center;width:100%}
+.craft-logo{font-family:Impact,"Arial Black",sans-serif;font-size:clamp(38px,9vw,108px);font-weight:900;letter-spacing:-.045em;line-height:1;margin:0;color:#e1e1dc;-webkit-text-stroke:1.5px #17191c;text-shadow:0 3px #8b8b85,0 6px #555550,0 9px #252525,0 12px #08090a;transform:perspective(650px) rotateX(10deg)}
+.edition-logo{display:block;width:min(48%,360px);height:auto;margin:8px auto 0;mix-blend-mode:screen}
+.menu-buttons{display:flex;flex-direction:column;gap:10px;width:min(390px,85vw);text-align:center}
+.menu-buttons[hidden]{display:none!important}
+.craft-button{font-family:monospace;font-size:19px;font-weight:bold;color:#fff;text-shadow:2px 2px #353535;min-height:44px;cursor:pointer;border:2px solid #111;border-radius:0;background:repeating-linear-gradient(0deg,#ffffff06 0 2px,#00000008 2px 4px),linear-gradient(#888,#666);box-shadow:inset 2px 2px #bbb,inset -2px -2px #444;transition:filter .12s}
+.craft-button:hover,.craft-button:focus-visible{background:linear-gradient(#8b93ac,#626c91);outline:2px solid #fff;outline-offset:-2px}
+.craft-button:active{filter:brightness(.75)}
+.menu-buttons h2,.menu-buttons p{margin:0;color:white;text-shadow:2px 2px #000}
+.menu-version,.menu-credit{position:absolute;bottom:12px;color:#ddd;font:14px monospace;text-shadow:2px 2px #000;z-index:2}
+.menu-version{left:12px}.menu-credit{right:12px}
+.is-next #replay{display:none}

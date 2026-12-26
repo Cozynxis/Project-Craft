@@ -3,6 +3,7 @@ const $ = (selector) => document.querySelector(selector);
 const root = $("#intro");
 const loading = $("#loading-scene");
 let voxels; try { voxels = createVoxelRenderer($("#voxel-canvas")); } catch (error) { console.warn("WebGL unavailable", error); }
+let menuVoxels; try { menuVoxels = createVoxelRenderer($("#menu-voxels"), "menu"); } catch(error) { console.warn(error); }
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const progress = $("#loading-track");
 const fill = $("#loading-fill");
@@ -140,6 +141,7 @@ function showNext() {
   if (state === "next") return;
   cancelAll();
   state = "next";
+  if (!reducedMotion && menuMotion) menuVoxels?.start();
   voxels?.stop();
   loading.hidden = true;
   loading.setAttribute("aria-hidden", "true");
@@ -154,6 +156,7 @@ function showNext() {
 function start() {
   cancelAll();
   state = "loading";
+  menuVoxels?.stop();
   loading.hidden = false;
   loading.setAttribute("aria-hidden", "false");
   if (!reducedMotion) voxels?.start();
@@ -194,5 +197,14 @@ function populateStars() {
 }
 skip.addEventListener("click", showNext);
 replay.addEventListener("click", start);
+let menuSound=localStorage.getItem("craft-ui-sound")!=="off";
+let menuMotion=localStorage.getItem("craft-menu-motion")!=="off";
+const clickAudio=new Audio(new URL("../Sounds/chisper-ui-click-wooden-634791.mp3",import.meta.url).href);
+clickAudio.preload="auto";clickAudio.volume=.65;
+function clickSound(){if(menuSound){clickAudio.pause();clickAudio.currentTime=0;clickAudio.play().catch(()=>{});}}
+function menuPanel(name){for(const id of ["menu-home","menu-play-panel","menu-settings-panel"])$("#"+id).hidden=id!==name;}
+function updateMenuSettings(){$("#menu-sound").textContent="UI Sounds: "+(menuSound?"ON":"OFF");$("#menu-motion").textContent="Background Animation: "+(menuMotion?"ON":"OFF");}
+next.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;clickSound();if(b.id==="menu-play")menuPanel("menu-play-panel");else if(b.id==="menu-settings")menuPanel("menu-settings-panel");else if(b.classList.contains("menu-back"))menuPanel("menu-home");else if(b.id==="menu-sound"){menuSound=!menuSound;localStorage.setItem("craft-ui-sound",menuSound?"on":"off");updateMenuSettings();}else if(b.id==="menu-motion"){menuMotion=!menuMotion;localStorage.setItem("craft-menu-motion",menuMotion?"on":"off");if(menuMotion&&!reducedMotion)menuVoxels?.start();else menuVoxels?.stop();updateMenuSettings();}});
+updateMenuSettings();
 populateStars();
 start();
