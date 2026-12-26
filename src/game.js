@@ -1,5 +1,5 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import {blocks,blockCanvas} from "../Blocks/registry.js";
+import {blocks,blockCanvas} from "../Game/Blocks/registry.js";
 export async function prepareGame(canvas, config) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
  const scene=new THREE.Scene();scene.background=new THREE.Color(0x89b8e8);scene.fog=new THREE.Fog(0x89b8e8,35,85);
