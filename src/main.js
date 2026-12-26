@@ -23,7 +23,45 @@ const stages = [
 const revealAudio = new Audio(new URL("../Sounds/universfield-logo-reveal-199582.mp3", import.meta.url).href);
 revealAudio.preload = "auto";
 revealAudio.loop = false;
-function revealDuration(){return Math.max(5100,Number.isFinite(revealAudio.duration)?revealAudio.duration*1000+500:5600);}
+// Render a single audio buffer offline: dry original plus a late diffuse tail.
+let renderedReveal = null;
+const originalRevealUrl = revealAudio.src;
+(async () => {
+  try {
+    const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!AC) return;
+    const bytes = await fetch(originalRevealUrl).then(r => {if(!r.ok)throw Error("Audio fetch failed");return r.arrayBuffer()});
+    const decoder = new AC(2, 1, 44100);
+    const input = await decoder.decodeAudioData(bytes);
+    const rate = input.sampleRate, tail = 2.8;
+    const ctx = new AC(2, Math.ceil((input.duration+tail)*rate), rate);
+    const source = ctx.createBufferSource(); source.buffer = input;
+    const dry = ctx.createGain(); dry.gain.value=.86;
+    source.connect(dry).connect(ctx.destination);
+    const send = ctx.createGain();
+    send.gain.setValueAtTime(0,0);
+    send.gain.setValueAtTime(0,Math.max(0,input.duration-1.6));
+    send.gain.linearRampToValueAtTime(.65,Math.max(.01,input.duration-.45));
+    const convolver = ctx.createConvolver();
+    const impulse = ctx.createBuffer(2,Math.ceil(tail*rate),rate);
+    for(let ch=0;ch<2;ch++){
+      const d=impulse.getChannelData(ch);let smooth=0;
+      for(let i=0;i<d.length;i++){smooth=.58*smooth+.42*(Math.random()*2-1);d[i]=smooth*Math.min(1,i/(rate*.035))*Math.pow(1-i/d.length,2);}
+    }
+    convolver.buffer=impulse;
+    const wet=ctx.createGain();wet.gain.value=.8;
+    source.connect(send).connect(convolver).connect(wet).connect(ctx.destination);
+    source.start();
+    const out=await ctx.startRendering();
+    const n=out.length, wav=new ArrayBuffer(44+n*4), v=new DataView(wav);
+    const str=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+    str(0,"RIFF");v.setUint32(4,36+n*4,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,n*4,true);
+    const a=out.getChannelData(0),b=out.getChannelData(1);let peak=1;for(let i=0;i<n;i++)peak=Math.max(peak,Math.abs(a[i]),Math.abs(b[i]));
+    for(let i=0;i<n;i++){v.setInt16(44+i*4,a[i]/peak*32767,true);v.setInt16(46+i*4,b[i]/peak*32767,true)}
+    renderedReveal={url:URL.createObjectURL(new Blob([wav],{type:"audio/wav"})),duration:out.duration};
+  }catch(error){console.warn("Offline reverb unavailable; using original",error)}
+})();
+function revealDuration(){return Math.max(5100,((renderedReveal && revealAudio.src===renderedReveal.url)?renderedReveal.duration:Number.isFinite(revealAudio.duration)?revealAudio.duration:5.1)*1000+500);}
 let revealPlayed = false;
 let audioBlocked = false;
 const soundButton = document.createElement("button");
@@ -41,6 +79,7 @@ function stopReveal() {
 function playReveal() {
   if (revealPlayed || state !== "studio") return;
   revealPlayed = true;
+  if(renderedReveal && revealAudio.src!==renderedReveal.url) revealAudio.src=renderedReveal.url;
   revealAudio.currentTime = 0;
   revealAudio.play().catch(() => {
     if (state !== "studio") return;
