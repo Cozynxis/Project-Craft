@@ -97,7 +97,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   }
  }
  const outline=new THREE.Group();const edgeMaterial=new THREE.MeshBasicMaterial({color:0x101010,transparent:true,opacity:.9,depthWrite:false});const edgeGeometry=new THREE.BoxGeometry(1.012,.014,.014);for(let axis=0;axis<3;axis++){for(const a of [-.503,.503])for(const b of [-.503,.503]){const edge=new THREE.Mesh(edgeGeometry,edgeMaterial);if(axis===0)edge.position.set(0,a,b);if(axis===1){edge.rotation.z=Math.PI/2;edge.position.set(a,0,b);}if(axis===2){edge.rotation.y=Math.PI/2;edge.position.set(a,b,0);}edge.renderOrder=2;outline.add(edge);}}scene.add(outline);outline.visible=false;
- const crackCanvas=document.createElement("canvas");crackCanvas.width=crackCanvas.height=32;const ctx=crackCanvas.getContext("2d");const crackTex=new THREE.CanvasTexture(crackCanvas);crackTex.magFilter=THREE.NearestFilter;const crack=new THREE.Mesh(new THREE.BoxGeometry(1.008,1.008,1.008),new THREE.MeshBasicMaterial({map:crackTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));scene.add(crack);crack.visible=false;
+ const crackCanvas=document.createElement("canvas");crackCanvas.width=crackCanvas.height=16;const ctx=crackCanvas.getContext("2d");const crackTex=new THREE.CanvasTexture(crackCanvas);crackTex.magFilter=THREE.NearestFilter;crackTex.minFilter=THREE.NearestFilter;crackTex.generateMipmaps=false;const crack=new THREE.Mesh(new THREE.BoxGeometry(1.008,1.008,1.008),new THREE.MeshBasicMaterial({map:crackTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));scene.add(crack);crack.visible=false;
  let target=null,held=false,breaking=0,lastBlock="";
  const dir=new THREE.Vector3();
  function pick(){camera.updateMatrixWorld(true);camera.getWorldDirection(dir);const hit=raycast(camera.position,dir,blockAt);if(hit){target={p:new THREE.Vector3(hit.p.x,hit.p.y,hit.p.z),n:new THREE.Vector3(hit.n.x,hit.n.y,hit.n.z)};outline.position.copy(target.p).addScalar(.5);outline.visible=true;}else{target=null;outline.visible=false;}}
@@ -111,7 +111,38 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  function mouseDown(e){if(document.pointerLockElement!==canvas)return;if(e.button===0){held=true;breaking=0;}if(e.button===2){pick();edit(true); }}
  function mouseUp(e){if(e.button===0){held=false;breaking=0;crack.visible=false;}}
  function context(e){e.preventDefault();}
- function drawCrack(t){ctx.clearRect(0,0,32,32);const paths=[[[15,14],[11,10],[11,7],[6,4],[5,0]],[[15,14],[20,12],[23,7],[28,6],[31,2]],[[15,14],[14,20],[9,23],[8,28],[3,31]],[[15,14],[21,19],[25,19],[28,24],[31,25]],[[11,10],[6,11],[3,8],[0,9]],[[20,12],[23,15],[29,14],[31,16]],[[14,20],[17,25],[16,31]],[[25,19],[24,25],[27,29]],[[9,23],[4,21],[0,23]],[[23,7],[20,3],[21,0]]];const count=Math.ceil(t*paths.length);for(let i=0;i<count;i++){const path=paths[i];for(let k=1;k<path.length;k++){const [x,y]=path[k-1], [a,b]=path[k];const steps=Math.max(Math.abs(a-x),Math.abs(b-y));for(let n=0;n<=steps;n++){const px=Math.round(x+(a-x)*n/steps),py=Math.round(y+(b-y)*n/steps);ctx.fillStyle="rgba(0,0,0,.95)";ctx.fillRect(px,py,1,1);}}}crackTex.needsUpdate=true;}
+ // Original 16px branching crack artwork, revealed in ten damage stages.
+ const crackPaths=[
+ [[7,8],[8,9]],
+ [[8,9],[8,11],[7,12]],
+ [[7,8],[6,7],[6,5]],
+ [[8,9],[9,8],[11,8]],
+ [[6,5],[7,4],[7,2]],
+ [[6,7],[4,7],[3,8],[2,8]],
+ [[9,8],[10,6],[10,4],[12,3]],
+ [[8,11],[10,12],[12,12],[13,14]],
+ [[4,7],[4,5],[2,4],[0,4]],
+ [[7,12],[5,12],[4,14],[2,15]],
+ [[10,6],[12,6],[13,5],[15,5]],
+ [[7,4],[9,3],[10,1],[10,0]],
+ [[10,12],[10,10],[12,9],[14,9],[15,10]],
+ [[3,8],[3,10],[1,11],[0,13]],
+ [[12,12],[14,11],[15,12]]
+ ];
+ let crackStage=-1;
+ function drawCrack(t){
+  const stage=Math.max(1,Math.min(10,Math.ceil(t*10)));if(stage===crackStage)return;crackStage=stage;
+  ctx.clearRect(0,0,16,16);
+  const pixels=new Set();
+  for(const path of crackPaths.slice(0,Math.ceil(stage*crackPaths.length/10))){
+   for(let i=1;i<path.length;i++){const [x,y]=path[i-1],[a,b]=path[i],steps=Math.max(Math.abs(a-x),Math.abs(b-y));for(let n=0;n<=steps;n++)pixels.add(Math.round(x+(a-x)*n/steps)+","+Math.round(y+(b-y)*n/steps));}
+  }
+  ctx.fillStyle="rgba(170,170,170,.55)";
+  for(const p of pixels){const [x,y]=p.split(",").map(Number);if(y<15)ctx.fillRect(x,y+1,1,1);}
+  ctx.fillStyle="rgba(25,25,25,.82)";
+  for(const p of pixels){const [x,y]=p.split(",").map(Number);ctx.fillRect(x,y,1,1);}
+  crackTex.needsUpdate=true;
+ }
  const keys=new Set();let lastRender=0;let yaw=0,pitch=0,vy=0,grounded=false,active=false,raf=0,last=0;
  function safeSpawn(){let y=HEIGHT;while(y>0&&!blockAt(Math.floor(spawnX),y-1,Math.floor(spawnZ)))y--;camera.position.set(spawnX,y+EYE,spawnZ);while(collides(camera.position,solid)&&camera.position.y<HEIGHT+EYE+2)camera.position.y+=1;}
  safeSpawn();if(validPosition){camera.position.fromArray(savedPosition);if(camera.position.y<1||camera.position.y>HEIGHT+100||collides(camera.position,solid))safeSpawn();yaw=Number(config.player.yaw)||0;pitch=Number(config.player.pitch)||0;}
