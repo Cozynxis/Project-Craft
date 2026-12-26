@@ -128,7 +128,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const armGeo=new THREE.BoxGeometry(.30,.88,.30),skinMat=new THREE.MeshLambertMaterial({map:skinTex}),sleeveMat=new THREE.MeshLambertMaterial({color:0x397d83});
  const armFaces=[0xc9c9c9,0xeeeeee,0xffffff,0x999999,0xffffff,0xb0b0b0].map(color=>new THREE.MeshLambertMaterial({map:skinTex,color}));const arm=new THREE.Mesh(armGeo,armFaces);arm.position.set(0,-.44,0);handRig.add(arm);const sleeve=new THREE.Mesh(new THREE.BoxGeometry(.305,.20,.305),sleeveMat);sleeve.position.set(0,-.79,0);handRig.add(sleeve);
  const heldGeo=new THREE.BoxGeometry(.46,.46,.46),heldMesh=new THREE.Mesh(heldGeo,cubeMaterials(1));heldMesh.position.set(-.025,.265,-.025);heldMesh.rotation.set(.04,.40,.04);handRig.add(heldMesh);
- let handReady=false;let flying=false,lastSpace=-Infinity;
+ let handReady=false;let flying=false,lastSpace=-Infinity;const flightVelocity=new THREE.Vector3();
  let swingTime=0,walkPhase=0,heldId=0,equipOffset=0,bobAmount=0;
  function updateHand(dt){const moving=keys.has("KeyW")||keys.has("KeyA")||keys.has("KeyS")||keys.has("KeyD");if(moving&&grounded)walkPhase+=dt*9;bobAmount=THREE.MathUtils.lerp(bobAmount,moving&&grounded?1:0,1-Math.exp(-dt*12));const bob=Math.sin(walkPhase)*.025*bobAmount;const idle=performance.now()*.0018;if(held&&swingTime<=0)swingTime=.3;swingTime=Math.max(0,swingTime-dt);const swing=Math.sin(Math.PI*Math.min(1,swingTime/.3));const id=slots[selectedSlot]?.id||0;if(id!==heldId){equipOffset=.22;if(id)heldMesh.material=cubeMaterials(id);heldId=id;}equipOffset*=Math.exp(-dt*13);heldMesh.visible=!!id;const edge=Math.max(.35,handCamera.aspect*.43);handRig.position.set(edge+bob-swing*.24+Math.sin(idle)*.006,-.26+Math.abs(bob)*.5-equipOffset+swing*.12,-1.15-swing*.20);handRig.rotation.set(-.52-swing*.85+Math.sin(idle)*.012,.18-swing*.30+Math.cos(idle)*.008,.34+swing*.25);if(id){handRig.position.y-=.14;handRig.position.x-=.10;}}
  function renderHand(){if(!handReady)return;handCamera.aspect=camera.aspect;handCamera.updateProjectionMatrix();renderer.autoClear=false;renderer.clearDepth();renderer.render(handScene,handCamera);renderer.autoClear=true;}
@@ -181,7 +181,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  safeSpawn();if(validPosition){camera.position.fromArray(savedPosition);if(camera.position.y<1||camera.position.y>HEIGHT+100||collides(camera.position,solid))safeSpawn();yaw=Number(config.player.yaw)||0;pitch=Number(config.player.pitch)||0;}
  camera.rotation.set(pitch,yaw,0);camera.updateMatrixWorld(true);
  function resize(){distance=renderDistance(window.craftSettings?.renderDistance);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*(window.craftSettings?.resolution??100)/100);const far=distance*SIZE;scene.fog=window.craftSettings?.fog===false?null:new THREE.Fog(0x89b8e8,far*.84,far*1.04);camera.far=(distance+3)*SIZE*1.5;const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
- function down(e){if(!active||document.pointerLockElement!==canvas)return;if(creative&&e.code==="Space"&&!e.repeat){const now=performance.now();if(now-lastSpace<300){flying=!flying;vy=0;grounded=false;lastSpace=-Infinity;}else lastSpace=now;}if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)dropSelected();return;}if(/^Digit[1-9]$/.test(e.code)){e.preventDefault();selectSlot(Number(e.code.slice(-1))-1);return;}if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","ControlLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
+ function down(e){if(!active||document.pointerLockElement!==canvas)return;if(creative&&e.code==="Space"&&!e.repeat){const now=performance.now();if(now-lastSpace<300){flying=!flying;flightVelocity.set(0,0,0);vy=0;grounded=false;lastSpace=-Infinity;}else lastSpace=now;}if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)dropSelected();return;}if(/^Digit[1-9]$/.test(e.code)){e.preventDefault();selectSlot(Number(e.code.slice(-1))-1);return;}if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","ControlLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
  function up(e){keys.delete(e.code);}
  function look(e){if(document.pointerLockElement!==canvas)return;const sensitivity=(window.craftSettings?.sensitivity??100)/100;yaw-=e.movementX*.002*sensitivity;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002*sensitivity*(window.craftSettings?.invertY?-1:1),-1.55,1.55);camera.rotation.set(pitch,yaw,0);}
  function lock(){if(document.pointerLockElement!==canvas)return canvas.requestPointerLock();}
@@ -215,9 +215,20 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    const sprint=(keys.has("ControlLeft")||(!flying&&keys.has("ShiftLeft")))&&keys.has("KeyW"),speed=flying?(sprint?15:8):(sprint?6.2:4.3);
    const baseFov=window.craftSettings?.fov??75,fov=baseFov+(sprint&&window.craftSettings?.sprintFov!==false?5:0);
    camera.fov=THREE.MathUtils.lerp(camera.fov,fov,1-Math.exp(-dt*12));camera.updateProjectionMatrix();
-   const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/len*speed*dt,dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len*speed*dt;
-   if(flying){vy=0;grounded=false;const vertical=(keys.has("Space")?1:0)-(keys.has("ShiftLeft")?1:0);moveAxis(p,"y",vertical*(sprint?12:7)*dt,solid);}else{if(grounded&&keys.has("Space")){vy=8.9;grounded=false;}vy-=30*dt;const verticalHit=moveAxis(p,"y",vy*dt,solid);grounded=verticalHit&&vy<0;if(verticalHit)vy=0;}
-   moveAxis(p,"x",dx,solid);moveAxis(p,"z",dz,solid);
+   const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/len*speed,dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len*speed;
+   if(flying){
+    vy=0;grounded=false;
+    const vertical=(keys.has("Space")?1:0)-(keys.has("ShiftLeft")?1:0);
+    const blend=1-Math.exp(-dt*(x||z?8:5.5)),verticalBlend=1-Math.exp(-dt*(vertical?10:7));
+    flightVelocity.x=THREE.MathUtils.lerp(flightVelocity.x,dx,blend);
+    flightVelocity.z=THREE.MathUtils.lerp(flightVelocity.z,dz,blend);
+    flightVelocity.y=THREE.MathUtils.lerp(flightVelocity.y,vertical*(sprint?10:6),verticalBlend);
+    for(const axis of ["y","x","z"]){if(Math.abs(flightVelocity[axis])<.025)flightVelocity[axis]=0;if(moveAxis(p,axis,flightVelocity[axis]*dt,solid))flightVelocity[axis]=0;}
+   }else{
+    if(grounded&&keys.has("Space")){vy=8.9;grounded=false;}
+    vy-=30*dt;const verticalHit=moveAxis(p,"y",vy*dt,solid);grounded=verticalHit&&vy<0;if(verticalHit)vy=0;
+    moveAxis(p,"x",dx*dt,solid);moveAxis(p,"z",dz*dt,solid);
+   }
    pick();const id=target?target.p.toArray().join(","):"";if(id!==lastBlock){breaking=0;lastBlock=id;}
    if(held&&target&&creative){breaking+=dt;crack.visible=false;if(breaking>=.12){breaking=0;edit(false);}}else if(held&&target){breaking+=dt/((blockInfo(blockAt(target.p.x,target.p.y,target.p.z))?.breakSeconds??.75));crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
    updateDebris(dt);updateDrops(dt);
