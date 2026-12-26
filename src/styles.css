@@ -94,3 +94,5 @@
 .studio-name{font-family:"Press Start 2P",monospace;font-size:clamp(20px,4.6vw,65px);font-weight:400;letter-spacing:-.055em;line-height:1.55;text-shadow:0 4px #39214d,0 0 25px #9956d955,0 0 65px #6928b377}.studio-name span{font-weight:400}
 
 .studio-name{font-family:Outfit,system-ui,sans-serif;font-size:clamp(38px,7vw,92px);font-weight:750;letter-spacing:-.045em;line-height:1.15;color:#faf8ff;text-shadow:0 2px 0 #39214d,0 0 24px #9956d944,0 0 70px #6928b355}.studio-name span{font-weight:inherit;color:inherit}
+
+.studio-content{width:min(86vw,900px)}.studio-name{margin:0;width:100%;line-height:0}.studio-logo{display:block;width:100%;height:auto;object-fit:contain;mix-blend-mode:screen;filter:drop-shadow(0 0 18px #772ab344)}
