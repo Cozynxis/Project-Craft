@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#08080e" />
+  <meta name="description" content="Project Craft — a voxel adventure by Cozy Studio's." />
+  <title>Project Craft | Cozy Studio's</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./src/styles.css" />
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main class="intro" id="intro" aria-label="Project Craft startup sequence">
+    <section class="scene scene--loading" id="loading-scene" aria-label="Loading Project Craft">
+      <div class="loading-art" aria-hidden="true">
+        <div class="voxel voxel--one"><i></i><b></b><em></em></div>
+        <div class="voxel voxel--two"><i></i><b></b><em></em></div>
+        <div class="voxel voxel--three"><i></i><b></b><em></em></div>
+        <div class="voxel voxel--four"><i></i><b></b><em></em></div>
+      </div>
+      <div class="loading-content">
+        <div class="eyebrow"><span class="eyebrow__line"></span> A NEW WORLD AWAITS <span class="eyebrow__line"></span></div>
+        <h1 class="project-name">PROJECT <span>CRAFT</span></h1>
+        <div class="loading-status"><span id="loading-message">Preparing your world</span><span id="loading-percent">0%</span></div>
+        <div class="loading-track" id="loading-track" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loading-fill" id="loading-fill"></div></div>
+        <p class="loading-subtitle">COZY STUDIO'S PRESENTS</p>
+      </div>
+      <div class="loading-footer">ALPHA BUILD <span class="footer-divider">◆</span> MADE FOR THE WEB</div>
+    </section>
+    <div class="blackout" id="blackout" aria-hidden="true"></div>
+    <section class="scene scene--studio" id="studio-scene" aria-label="Cozy Studio's introduction" aria-hidden="true">
+      <div class="ambient ambient--one"></div><div class="ambient ambient--two"></div><div class="ambient ambient--three"></div>
+      <div class="grain"></div>
+      <div class="stars" id="stars" aria-hidden="true"></div>
+      <div class="studio-content">
+        <div class="studio-mark" aria-hidden="true"><span class="mark-cube mark-cube--back"></span><span class="mark-cube mark-cube--front"></span><span class="mark-glow"></span></div>
+        <div class="studio-pretitle">AN EXPERIENCE BY</div>
+        <h2 class="studio-name">Cozy <span>Studio's</span></h2>
+        <div class="studio-underline"></div>
+        <div class="studio-description">IMAGINE <span>·</span> CREATE <span>·</span> EXPLORE</div>
+      </div>
+    </section>
+    <section class="scene scene--next" id="next-scene" aria-label="Project Craft coming soon" aria-hidden="true">
+      <div class="next-halo"></div>
+      <div class="next-content"><p class="next-overline">WELCOME TO</p><h2>PROJECT <span>CRAFT</span></h2><p class="next-subtitle">Your world starts here.</p><div class="next-label">MAIN MENU · COMING NEXT</div></div>
+    </section>
+    <button class="replay" id="replay" type="button" aria-label="Replay introduction" title="Replay intro"><span aria-hidden="true">↻</span> REPLAY INTRO</button>
+    <button class="skip" id="skip" type="button">SKIP INTRO <span aria-hidden="true">↗</span></button>
+  </main>
+</body>
+</html>

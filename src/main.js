@@ -1,0 +1,96 @@
+const $ = (selector) => document.querySelector(selector);
+const root = $("#intro");
+const progress = $("#loading-track");
+const fill = $("#loading-fill");
+const percent = $("#loading-percent");
+const message = $("#loading-message");
+const studio = $("#studio-scene");
+const next = $("#next-scene");
+const skip = $("#skip");
+const replay = $("#replay");
+const stages = [
+  [0, "Preparing your world"],
+  [18, "Loading block textures"],
+  [43, "Building the environment"],
+  [70, "Shaping new adventures"],
+  [91, "Almost ready"],
+  [100, "Ready to explore"]
+];
+let animationFrame = 0;
+let timers = [];
+let state = "loading";
+let startTime = 0;
+const schedule = (fn, delay) => {const id = window.setTimeout(fn, delay); timers.push(id); return id;};
+const cancelAll = () => {window.cancelAnimationFrame(animationFrame); timers.forEach(clearTimeout); timers = [];};
+const setProgress = (value) => {
+  const n = Math.min(100, Math.max(0, Math.round(value)));
+  fill.style.width = n + "%";
+  percent.textContent = n + "%";
+  progress.setAttribute("aria-valuenow", String(n));
+  const stage = [...stages].reverse().find(([threshold]) => n >= threshold);
+  message.textContent = stage[1];
+};
+function showStudio() {
+  if (state !== "loading") return;
+  state = "transition";
+  cancelAll();
+  setProgress(100);
+  root.classList.add("is-blackout");
+  schedule(() => {
+    studio.setAttribute("aria-hidden", "false");
+    root.classList.add("is-studio");
+    root.classList.remove("is-blackout");
+    state = "studio";
+    schedule(showNext, 5100);
+  }, 850);
+}
+function showNext() {
+  if (state === "next") return;
+  cancelAll();
+  state = "next";
+  next.setAttribute("aria-hidden", "false");
+  studio.setAttribute("aria-hidden", "true");
+  root.classList.add("is-next");
+  root.classList.remove("is-studio", "is-blackout");
+  skip.hidden = true;
+  replay.hidden = false;
+}
+function start() {
+  cancelAll();
+  state = "loading";
+  setProgress(0);
+  studio.setAttribute("aria-hidden", "true");
+  next.setAttribute("aria-hidden", "true");
+  root.classList.remove("is-next", "is-studio", "is-blackout");
+  skip.hidden = false;
+  replay.hidden = true;
+  startTime = performance.now();
+  const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 450 : 3900;
+  function tick(now) {
+    if (state !== "loading") return;
+    const t = Math.min(1, (now - startTime) / duration);
+    const eased = 1 - Math.pow(1 - t, 2.45);
+    setProgress(eased * 100);
+    if (t >= 1) schedule(showStudio, 260);
+    else animationFrame = requestAnimationFrame(tick);
+  }
+  animationFrame = requestAnimationFrame(tick);
+}
+function populateStars() {
+  const field = $("#stars");
+  const fragment = document.createDocumentFragment();
+  for (let i = 0; i < 38; i++) {
+    const star = document.createElement("span");
+    star.className = "star";
+    star.style.left = ((i * 73.31 + 17) % 100) + "%";
+    star.style.top = ((i * 41.79 + 9) % 100) + "%";
+    star.style.animationDelay = ((i * 0.47) % 7) + "s";
+    star.style.opacity = String(0.15 + (i % 5) * 0.09);
+    fragment.append(star);
+  }
+  field.append(fragment);
+}
+skip.addEventListener("click", showNext);
+replay.addEventListener("click", start);
+populateStars();
+start();
