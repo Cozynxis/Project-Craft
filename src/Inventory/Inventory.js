@@ -1,4 +1,4 @@
-import {matchRecipe} from "./Recipes.js?v=100";
+import {matchRecipe} from "./Recipes.js?v=103";
 import {createCreativeMenu} from "./CreativeMenu.js?v=85";
 export function createInventory({canvas,slots,storage,blockIcon,blockInfo,blocks,creative,onChange,onResume,onDrop,playerPreview}){
  const root=document.createElement("section");root.id="craft-inventory";root.hidden=true;root.setAttribute("role","dialog");root.setAttribute("aria-label","Inventory");canvas.parentElement.append(root);

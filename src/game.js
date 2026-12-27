@@ -4,13 +4,13 @@ import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=98";
 import {createHeadBob} from "./Player/HeadBob.js?v=92";
 import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
 import {createCharacter} from "./Player/Character.js?v=91";
-import {createInventory} from "./Inventory/Inventory.js?v=101";
+import {createInventory} from "./Inventory/Inventory.js?v=103";
 import {createItemDrops} from "./Inventory/ItemDrops.js?v=77";
 import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=74";
 import {createBlockCracks} from "./World/BlockCracks.js?v=74";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=102";
-import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=53";
+import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=103";
+import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=103";
 import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js?v=43";
 export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -38,7 +38,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  let loading=false,streamStopped=false,storageError=null,streamError=null,distance=renderDistance(window.craftSettings?.renderDistance);
  function chunkAt(x,z){return chunks.get(key(chunkCoord(x),chunkCoord(z)));}
  function blockAt(x,y,z){if(y<0||y>=HEIGHT)return 0;return chunkAt(x,z)?.voxels[index(local(x),y,local(z))]||0;}
- function solid(x,y,z){return y<0||(!chunkAt(x,z))||!!blockAt(x,y,z);}
+ function solid(x,y,z){return y<0||(!chunkAt(x,z))?1:blockAt(x,y,z);}
  function mark(cx,cz){for(const [dx,dz] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const k=key(cx+dx,cz+dz);if(chunks.has(k))dirtyMeshes.add(k);}}
  function removeMesh(c){if(c.mesh){terrain.remove(c.mesh);c.mesh.geometry.dispose();c.mesh=null;}}
  function rebuild(c){

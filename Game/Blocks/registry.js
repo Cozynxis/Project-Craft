@@ -43,6 +43,8 @@ export const BLOCKS = Object.freeze([
   { numericId: 5, breakSeconds: 0.25, id: "leaves", name: "Oak Leaves", solid: true, cutout: true, textures: { all: asset("./Leaves/texture.svg?v=45") } },
   { numericId: 6, id:"oak_planks", name:"Oak Planks", solid:true, breakSeconds:2, textures:{all:asset("./OakPlanks/texture.svg")} },
   { numericId: 7, id:"crafting_table", name:"Crafting Table", solid:true, breakSeconds:2.5, creativeCategory:"functional", textures:{top:asset("./CraftingTable/top.svg?v=102"),side:asset("./CraftingTable/side.svg?v=102"),bottom:asset("./OakPlanks/texture.svg")} },
+  {numericId:8,id:"oak_slab",name:"Oak Slab",solid:true,breakSeconds:2,textures:{all:asset("./OakPlanks/texture.svg")}},
+  {numericId:9,id:"oak_stairs",name:"Oak Stairs",solid:true,breakSeconds:2,textures:{all:asset("./OakPlanks/texture.svg")}},
 ]);
 
 export const blockRegistry = Object.freeze(Object.fromEntries(BLOCKS.map(block => [block.id, block])));

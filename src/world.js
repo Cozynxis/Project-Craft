@@ -1,3 +1,4 @@
+import {partial,boxes} from "./World/BlockShapes.js?v=103";
 // Deterministic voxel terrain. Coordinates are chunk-local only in storage.
 export const SIZE=16, HEIGHT=128;
 export const AIR=0, GRASS=1, DIRT=2, STONE=3;
@@ -99,11 +100,12 @@ export function meshChunk(voxels,neighbor,materialFor){
  const groups=new Map();
  for(let y=0;y<HEIGHT;y++)for(let z=0;z<SIZE;z++)for(let x=0;x<SIZE;x++){
   const id=voxels[index(x,y,z)];if(!id)continue;
+  if(partial(id)){for(const b of boxes(id))for(const [normal,verts] of faces){const mat=materialFor(id,normal[1]),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]},base=g.p.length/3;for(const v of verts){g.p.push(x+b[0]+v[0]*(b[3]-b[0]),y+b[1]+v[1]*(b[4]-b[1]),z+b[2]+v[2]*(b[5]-b[2]));g.n.push(...normal);}g.uv.push(0,0,1,0,1,1,0,1);g.i.push(base,base+1,base+2,base,base+2,base+3);groups.set(mat,g);}continue;}
   for(const [normal,verts] of faces){
    const [dx,dy,dz]=normal,xx=x+dx,yy=y+dy,zz=z+dz;
    if(yy<0)continue;
    const adjacent=yy<HEIGHT?(xx>=0&&xx<SIZE&&zz>=0&&zz<SIZE?voxels[index(xx,yy,zz)]:neighbor(xx,yy,zz)):0;
-   if(adjacent&&(adjacent!==5||id===5))continue;
+   if(adjacent&&!partial(adjacent)&&(adjacent!==5||id===5))continue;
    const mat=materialFor(id,dy),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]};
    const base=g.p.length/3;
    for(const v of verts){g.p.push(x+v[0],y+v[1],z+v[2]);g.n.push(...normal);}
@@ -120,7 +122,7 @@ export function collides(p,solid){
  const e=1e-6;
  for(let y=Math.floor(p.y-EYE+e);y<=Math.floor(p.y+HEAD-e);y++)
  for(let z=Math.floor(p.z-RADIUS+e);z<=Math.floor(p.z+RADIUS-e);z++)
- for(let x=Math.floor(p.x-RADIUS+e);x<=Math.floor(p.x+RADIUS-e);x++)if(solid(x,y,z))return true;
+ for(let x=Math.floor(p.x-RADIUS+e);x<=Math.floor(p.x+RADIUS-e);x++){const id=solid(x,y,z);if(id){for(const b of boxes(id))if(p.x+RADIUS>x+b[0]+e&&p.x-RADIUS<x+b[3]-e&&p.y+HEAD>y+b[1]+e&&p.y-EYE<y+b[4]-e&&p.z+RADIUS>z+b[2]+e&&p.z-RADIUS<z+b[5]-e)return true;}}
  return false;
 }
 export function moveAxis(p,axis,delta,solid){
