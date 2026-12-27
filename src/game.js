@@ -1,3 +1,4 @@
+import {createHunger} from "./Player/Hunger.js?v=97";
 import {createFallDamage} from "./Player/FallDamage.js?v=96";
 import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=94";
 import {createHeadBob} from "./Player/HeadBob.js?v=92";
@@ -180,7 +181,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  damageFlash.className="fall-damage-flash";
  if(!creative)canvas.parentElement.append(damageFlash);
  let damageAnimation;
- const fallTracker=createFallDamage(amount=>{
+ function applySurvivalDamage(amount){
   if(creative||!survivalHUD)return;
   const hp=Math.max(0,survivalHUD.snapshot().health-amount);
   survivalHUD.setHealth(hp);
@@ -195,15 +196,17 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    while(collides(camera.position,solid)&&camera.position.y<HEIGHT+EYE+2)camera.position.y+=1;
    vy=0;grounded=false;
    fallTracker.reset();
-   survivalHUD.setHealth(20);survivalHUD.setHunger(20);
+   survivalHUD.setHealth(20);survivalHUD.setHunger(20);hungerSystem?.reset();
   }
- });
+ }
+ const fallTracker=createFallDamage(applySurvivalDamage);
+ const hungerSystem=creative?null:createHunger({hud:survivalHUD,damage:applySurvivalDamage,player:config.player});
  function frame(now){
   if(!active)return;
   const dt=Math.min(.035,(now-last)/1000||0);last=now;
   if(document.pointerLockElement===canvas){
    const p=camera.position,x=(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),z=(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0),len=Math.hypot(x,z)||1;
-   const sprint=(keys.has("ControlLeft")||(!flying&&keys.has("ShiftLeft")))&&keys.has("KeyW"),speed=flying?(sprint?15:8):(sprint?6.2:4.3);
+   const sprint=(keys.has("ControlLeft")||(!flying&&keys.has("ShiftLeft")))&&keys.has("KeyW")&&(creative||hungerSystem.canSprint()),speed=flying?(sprint?15:8):(sprint?6.2:4.3);
    const baseFov=window.craftSettings?.fov??75,fov=baseFov+(sprint&&window.craftSettings?.sprintFov!==false?5:0);
    camera.fov=THREE.MathUtils.lerp(camera.fov,fov,1-Math.exp(-dt*12));camera.updateProjectionMatrix();
    const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/len*speed,dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len*speed;
@@ -221,7 +224,9 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
     const beforeY=p.y;
     vy-=30*dt;const verticalHit=moveAxis(p,"y",vy*dt,solid);grounded=verticalHit&&vy<0;if(verticalHit)vy=0;
     if(!creative)fallTracker.update(beforeY,p.y,grounded);
+    const oldX=p.x,oldZ=p.z;
     moveAxis(p,"x",dx*dt,solid);moveAxis(p,"z",dz*dt,solid);
+    hungerSystem?.update(dt,{sprinting:sprint,distance:Math.hypot(p.x-oldX,p.z-oldZ)});
    }
    pick();const id=target?target.p.toArray().join(","):"";if(id!==lastBlock){breaking=0;lastBlock=id;}
    if(held&&target&&creative){breaking+=dt;crack.visible=false;if(breaking>=.12){breaking=0;edit(false);}}else if(held&&target){breaking+=dt/((blockInfo(blockAt(target.p.x,target.p.y,target.p.z))?.breakSeconds??.75));crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
@@ -234,6 +239,6 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   if(limit>=240||now-lastRender>=interval-0.5){renderer.render(scene,character.isFirstPerson()?headBob.camera(camera):character.renderCamera(dt));if(character.isFirstPerson())hand.renderHand();lastRender=(limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}updateHUD(now);stream(now);scheduleFrame();
  }
  resize();renderer.compile(scene,camera);renderer.render(scene,camera);
- return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{...survivalHUD?.snapshot(),position:camera.position.toArray(),yaw,pitch,hotbar:slots.map(s=>s?{...s}:null),inventory:storage.map(s=>s?{...s}:null),selectedSlot}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);canvas.addEventListener("wheel",wheel,{passive:false});scheduleFrame();},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);clearTimeout(frameTimer);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("wheel",wheel);damageAnimation?.cancel();damageFlash.remove();survivalHUD?.dispose();inventory.dispose();itemDrops.dispose();hand.dispose();character.dispose();edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
+ return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{...survivalHUD?.snapshot(),...hungerSystem?.snapshot(),position:camera.position.toArray(),yaw,pitch,hotbar:slots.map(s=>s?{...s}:null),inventory:storage.map(s=>s?{...s}:null),selectedSlot}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);canvas.addEventListener("wheel",wheel,{passive:false});scheduleFrame();},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);clearTimeout(frameTimer);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("wheel",wheel);damageAnimation?.cancel();damageFlash.remove();survivalHUD?.dispose();inventory.dispose();itemDrops.dispose();hand.dispose();character.dispose();edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
  }catch(error){db?.close();renderer.dispose();throw error;}
 }
