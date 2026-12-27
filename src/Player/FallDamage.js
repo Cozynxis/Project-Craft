@@ -1,5 +1,5 @@
 export function fallDamage(distance){
- return Math.max(0,Math.ceil(distance-3-0.001));
+ return Math.max(0,Math.ceil((distance-4)*0.6-0.001));
 }
 export function createFallDamage(onDamage){
  let distance=0;
