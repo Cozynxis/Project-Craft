@@ -15,10 +15,17 @@ export function createCharacter({THREE,scene,camera,cubeMaterials,solid,EYE}){
  for(const x of [-.105,.105])box(head,.09,.023,.012,x,.283,-.23,brow);
  for(const x of [-.19,.19])box(head,.07,.10,.10,x,.35,-.19,hair);
  box(head,.16,.025,.13,-.09,.466,.06,hairLight);
- box(root,.14,.12,.012,-.12,1.02,-.13,shirtDark);box(root,.46,.045,.012,0,.625,-.13,shirtDark);
+ const girl=selectedSkin()==="girl";
+ if(girl){
+ const collar=mat(0xc5afd9),button=mat(0xe4d8ec);
+ box(root,.20,.045,.018,0,1.17,-.135,collar);
+ box(root,.035,.49,.018,0,.88,-.135,shirtDark);
+ for(const y of [.99,.87,.75])box(root,.025,.025,.022,0,y,-.149,button);
+ box(root,.48,.055,.265,0,.635,0,shirtDark);
+ }else{box(root,.14,.12,.012,-.12,1.02,-.13,shirtDark);box(root,.46,.045,.012,0,.625,-.13,shirtDark);}
  if(selectedSkin()==='girl'){box(head,.45,.43,.12,0,.12,.20,hair);for(const x of [-.205,.205])box(head,.085,.38,.20,x,.10,.08,hair);}
  const arms=[joint(-.36,1.20,0),joint(.36,1.20,0)],legs=[joint(-.125,.60,0),joint(.125,.60,0)];
- for(const a of arms){box(a,.23,.23,.24,0,-.115,0,shirt);box(a,.23,.37,.24,0,-.415,0,skin);}
+ for(const a of arms){box(a,.23,.23,.24,0,-.115,0,shirt);box(a,.23,.37,.24,0,-.415,0,skin);if(girl)box(a,.235,.045,.245,0,-.215,0,shirtDark);}
  for(const l of legs){box(l,.24,.49,.25,0,-.245,0,pants);box(l,.24,.11,.29,0,-.545,-.02,shoe);}
  const held=box(arms[1],.25,.25,.25,0,-.65,-.13,cubeMaterials(1));held.visible=false;const heldCube=held.geometry,heldPlant=heldPlantGeometry(THREE,.36);geometries.push(heldPlant);
  const armPose=[0,0];let airTime=0,jumped=false;let mode=0,phase=0,amount=0,lastId=0,swing=0,distance=0;
