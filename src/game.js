@@ -107,7 +107,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    load(...coords).catch(error=>{streamError=error;document.getElementById("save-error").textContent="Chunk load failed: "+error.message;}).finally(()=>{loading=false;});
   }
  }
- const outline=new THREE.Group();const edgeMaterial=new THREE.LineBasicMaterial({color:0x101010,transparent:true,opacity:.9,depthWrite:false});scene.add(outline);outline.visible=false;
+ const outline=new THREE.Group();const edgeMaterial=new THREE.MeshBasicMaterial({color:0x101010,transparent:true,opacity:.9,depthWrite:false});scene.add(outline);outline.visible=false;
  const crackCanvas=document.createElement("canvas");crackCanvas.width=crackCanvas.height=16;const ctx=crackCanvas.getContext("2d");const crackTex=new THREE.CanvasTexture(crackCanvas);crackTex.magFilter=THREE.NearestFilter;crackTex.minFilter=THREE.NearestFilter;crackTex.generateMipmaps=false;const crack=new THREE.Mesh(new THREE.BoxGeometry(1.008,1.008,1.008),new THREE.MeshBasicMaterial({map:crackTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));scene.add(crack);crack.visible=false;
  let target=null,held=false,breaking=0,lastBlock="";
  const dir=new THREE.Vector3();
@@ -115,12 +115,23 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  function updateTargetShape(p){
  const id=blockAt(p.x,p.y,p.z),parts=boxes(id,(dx,dz)=>blockAt(p.x+dx,p.y,p.z+dz)),key=JSON.stringify(parts);if(key===shapeKey)return;shapeKey=key;
  for(const child of [...outline.children]){child.geometry.dispose();outline.remove(child);}
- const positions=[],normals=[],uvs=[],indices=[];
- for(const [x,y,z,X,Y,Z] of parts){
- const geo=new THREE.BoxGeometry(X-x+.004,Y-y+.004,Z-z+.004);
- geo.translate((x+X)/2-.5,(y+Y)/2-.5,(z+Z)/2-.5);
- const edge=new THREE.LineSegments(new THREE.EdgesGeometry(geo),edgeMaterial);edge.renderOrder=2;outline.add(edge);
- const base=positions.length/3;positions.push(...geo.attributes.position.array);normals.push(...geo.attributes.normal.array);uvs.push(...geo.attributes.uv.array);for(const i of geo.index.array)indices.push(i+base);geo.dispose();
+ const occupied=(x,y,z)=>parts.some(b=>x>=b[0]&&x<b[3]&&y>=b[1]&&y<b[4]&&z>=b[2]&&z<b[5]);
+ const positions=[],normals=[],uvs=[],indices=[],edges=new Map();
+ const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+ const vertices=[[[1,0,1],[1,0,0],[1,1,0],[1,1,1]],[[0,0,0],[0,0,1],[0,1,1],[0,1,0]],[[0,1,1],[1,1,1],[1,1,0],[0,1,0]],[[0,0,0],[1,0,0],[1,0,1],[0,0,1]],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]],[[1,0,0],[0,0,0],[0,1,0],[1,1,0]]];
+ for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++){
+ if(!occupied((x+.5)/2,(y+.5)/2,(z+.5)/2))continue;
+ for(let d=0;d<6;d++){
+ const n=dirs[d];if(occupied((x+.5+n[0])/2,(y+.5+n[1])/2,(z+.5+n[2])/2))continue;
+ const vs=vertices[d].map(v=>[(x+v[0])/2,(y+v[1])/2,(z+v[2])/2]),base=positions.length/3;
+ for(const v of vs){positions.push(...v.map((q,j)=>q-.5+n[j]*.004));normals.push(...n);uvs.push(...(d===0?[1-v[2],v[1]]:d===1?[v[2],v[1]]:d===2?[v[0],1-v[2]]:d===3?[v[0],v[2]]:d===4?[v[0],v[1]]:[1-v[0],v[1]]));}
+ indices.push(base,base+1,base+2,base,base+2,base+3);
+ for(let i=0;i<4;i++){const a=vs[i],b=vs[(i+1)%4],k=[a.join(","),b.join(",")].sort().join("|");if(!edges.has(k))edges.set(k,{a,b,faces:[]});edges.get(k).faces.push(d);}
+ }}
+ for(const {a,b,faces} of edges.values()){
+ if(faces.length===2&&faces[0]===faces[1])continue;
+ const start=new THREE.Vector3(...a).addScalar(-.5),end=new THREE.Vector3(...b).addScalar(-.5),delta=end.clone().sub(start);
+ const edge=new THREE.Mesh(new THREE.BoxGeometry(.014,delta.length()+.008,.014),edgeMaterial);edge.position.copy(start).add(end).multiplyScalar(.5);edge.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());edge.renderOrder=2;outline.add(edge);
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));geo.setAttribute("normal",new THREE.Float32BufferAttribute(normals,3));geo.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);crack.geometry.dispose();crack.geometry=geo;
  }
