@@ -172,18 +172,18 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const playerPreview=createPlayerPreview({THREE,character});
  const inventory=createInventory({canvas,slots,storage,blockIcon,blockInfo,blocks:BLOCKS,creative,playerPreview,onChange:renderHotbar,onDrop:throwStack,onResume:()=>{try{Promise.resolve(lock()).catch(()=>{});}catch{}}});
 
- const keys=new Set();let flying=false,lastSpace=-Infinity;const flightVelocity=new THREE.Vector3();
+ const keys=new Set();let flying=false,lastSpace=-Infinity,lastForward=-Infinity,doubleSprint=false;const flightVelocity=new THREE.Vector3();
  const hand=createFirstPersonArm({THREE,renderer,camera,cubeMaterials,keys});
  const itemDrops=createItemDrops({THREE,scene,camera,cubeMaterials,chunkAt,solid,collect,EYE});const {spawnDrop,updateDrops}=itemDrops;let lastRender=0;let yaw=0,pitch=0,vy=0,grounded=false,active=false,raf=0,last=0;
  function safeSpawn(){let y=HEIGHT;while(y>0&&!blockAt(Math.floor(spawnX),y-1,Math.floor(spawnZ)))y--;camera.position.set(spawnX,y+EYE,spawnZ);while(collides(camera.position,solid)&&camera.position.y<HEIGHT+EYE+2)camera.position.y+=1;}
  safeSpawn();if(validPosition){camera.position.fromArray(savedPosition);if(camera.position.y<1||camera.position.y>HEIGHT+100||collides(camera.position,solid))safeSpawn();yaw=Number(config.player.yaw)||0;pitch=Number(config.player.pitch)||0;}
  camera.rotation.set(pitch,yaw,0);camera.updateMatrixWorld(true);
  function resize(){distance=renderDistance(window.craftSettings?.renderDistance);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*(window.craftSettings?.resolution??100)/100);const far=distance*SIZE;scene.fog=window.craftSettings?.fog===false?null:new THREE.Fog(0x89b8e8,far*.84,far*1.04);camera.far=(distance+3)*SIZE*1.5;const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
- function down(e){if(!active)return;if(inventory.isOpen()){if((e.code==="KeyE"||e.code==="Escape")&&!e.repeat){e.preventDefault();inventory.close();}return;}if(document.pointerLockElement!==canvas)return;if(e.code==="KeyE"&&!e.repeat){e.preventDefault();inventory.open();return;}if(creative&&e.code==="Space"&&!e.repeat){const now=performance.now();if(now-lastSpace<300){flying=!flying;flightVelocity.set(0,0,0);vy=0;grounded=false;lastSpace=-Infinity;}else lastSpace=now;}if(e.code==="Digit0"||e.code==="Numpad0"){e.preventDefault();if(!e.repeat)character.cycle();return;}if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)dropSelected();return;}if(/^Digit[1-9]$/.test(e.code)){e.preventDefault();selectSlot(Number(e.code.slice(-1))-1);return;}if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;fallTracker.reset();return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","ControlLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
- function up(e){keys.delete(e.code);}
+ function down(e){if(!active)return;if(inventory.isOpen()){if((e.code==="KeyE"||e.code==="Escape")&&!e.repeat){e.preventDefault();inventory.close();}return;}if(document.pointerLockElement!==canvas)return;if(e.code==="KeyE"&&!e.repeat){e.preventDefault();inventory.open();return;}if(e.code==="KeyW"&&!e.repeat){const now=performance.now();doubleSprint=now-lastForward<300;lastForward=now;}if(creative&&e.code==="Space"&&!e.repeat){const now=performance.now();if(now-lastSpace<300){flying=!flying;flightVelocity.set(0,0,0);vy=0;grounded=false;lastSpace=-Infinity;}else lastSpace=now;}if(e.code==="Digit0"||e.code==="Numpad0"){e.preventDefault();if(!e.repeat)character.cycle();return;}if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)dropSelected();return;}if(/^Digit[1-9]$/.test(e.code)){e.preventDefault();selectSlot(Number(e.code.slice(-1))-1);return;}if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;fallTracker.reset();return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","AltLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
+ function up(e){keys.delete(e.code);if(e.code==='KeyW')doubleSprint=false;}
  function look(e){if(document.pointerLockElement!==canvas)return;const sensitivity=(window.craftSettings?.sensitivity??100)/100;yaw-=e.movementX*.002*sensitivity;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002*sensitivity*(window.craftSettings?.invertY?-1:1),-1.55,1.55);camera.rotation.set(pitch,yaw,0);}
  function lock(){if(document.pointerLockElement!==canvas)return canvas.requestPointerLock();}
- function clear(){keys.clear();held=false;breaking=0;crack.visible=false;}
+ function clear(){keys.clear();doubleSprint=false;lastForward=-Infinity;held=false;breaking=0;crack.visible=false;}
  const fpsLabel=document.getElementById("game-fps"),coordsLabel=document.getElementById("game-coords");
  let hudFrames=0,hudStart=0,hudLast=0,measuredFPS=null;
  function updateHUD(now){
@@ -235,7 +235,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   const dt=Math.min(.035,(now-last)/1000||0);last=now;
   if(document.pointerLockElement===canvas){
    const p=camera.position,x=(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),z=(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0),len=Math.hypot(x,z)||1;
-   const sprint=(keys.has("ControlLeft")||(!flying&&keys.has("ShiftLeft")))&&keys.has("KeyW")&&(creative||hungerSystem.canSprint()),speed=flying?(sprint?15:8):(sprint?6.2:4.3);
+   const sprint=((doubleSprint||keys.has("AltLeft"))||(!flying&&keys.has("ShiftLeft")))&&keys.has("KeyW")&&(creative||hungerSystem.canSprint()),speed=flying?(sprint?15:8):(sprint?6.2:4.3);
    const baseFov=window.craftSettings?.fov??75,fov=baseFov+(sprint&&window.craftSettings?.sprintFov!==false?5:0);
    camera.fov=THREE.MathUtils.lerp(camera.fov,fov,1-Math.exp(-dt*12));camera.updateProjectionMatrix();
    const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/len*speed,dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len*speed;
@@ -268,8 +268,8 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    if(held&&target&&creative){breaking+=dt;crack.visible=false;if(breaking>=.12){breaking=0;edit(false);}}else if(held&&target&&plant(blockAt(target.p.x,target.p.y,target.p.z))){breaking=0;crack.visible=false;edit(false);}else if(held&&target){breaking+=dt/((blockInfo(blockAt(target.p.x,target.p.y,target.p.z))?.breakSeconds??.75));crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
    updateDebris(dt);updateDrops(dt);
   }
-  headBob.update(dt,document.pointerLockElement===canvas&&grounded&&!flying&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),keys.has("ControlLeft")||keys.has("ShiftLeft"));
-  character.update(dt,{yaw,pitch,moving:document.pointerLockElement===canvas&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),sprint:keys.has("ControlLeft"),flying,grounded,verticalSpeed:vy,mining:held,id:slots[selectedSlot]?.id||0});
+  headBob.update(dt,document.pointerLockElement===canvas&&grounded&&!flying&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),(doubleSprint||keys.has("AltLeft"))||keys.has("ShiftLeft"));
+  character.update(dt,{yaw,pitch,moving:document.pointerLockElement===canvas&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),sprint:(doubleSprint||keys.has("AltLeft")),flying,grounded,verticalSpeed:vy,mining:held,id:slots[selectedSlot]?.id||0});
   hand.updateHand(dt,{grounded,held,id:slots[selectedSlot]?.id||0});
   const prefs=window.craftSettings||{},limit=prefs.fps??60,interval=1000/Math.max(1,limit);
   if(limit>=240||now-lastRender>=interval-0.5){const viewCamera=character.isFirstPerson()?headBob.camera(camera):character.renderCamera(dt);stepVisual*=Math.exp(-dt*15);viewCamera.position.y+=stepVisual;renderer.render(scene,viewCamera);viewCamera.position.y-=stepVisual;if(character.isFirstPerson())hand.renderHand();lastRender=(limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}leafDecay.update(now);updateHUD(now);stream(now);scheduleFrame();
