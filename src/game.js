@@ -1,5 +1,6 @@
-import {createCharacter} from "./Player/Character.js?v=82";
-import {createInventory} from "./Inventory/Inventory.js?v=90";
+import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
+import {createCharacter} from "./Player/Character.js?v=91";
+import {createInventory} from "./Inventory/Inventory.js?v=91";
 import {createItemDrops} from "./Inventory/ItemDrops.js?v=77";
 import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=74";
 import {createBlockCracks} from "./World/BlockCracks.js?v=74";
@@ -133,8 +134,10 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  function mouseUp(e){if(e.button===0){held=false;breaking=0;crack.visible=false;}}
  function context(e){e.preventDefault();}
  const drawCrack=createBlockCracks(ctx,crackTex);
- const inventory=createInventory({canvas,slots,storage,blockIcon,blockInfo,blocks:BLOCKS,creative,onChange:renderHotbar,onDrop:throwStack,onResume:()=>{try{Promise.resolve(lock()).catch(()=>{});}catch{}}});
  const character=createCharacter({THREE,scene,camera,cubeMaterials,solid,EYE});
+ const playerPreview=createPlayerPreview({THREE,character});
+ const inventory=createInventory({canvas,slots,storage,blockIcon,blockInfo,blocks:BLOCKS,creative,playerPreview,onChange:renderHotbar,onDrop:throwStack,onResume:()=>{try{Promise.resolve(lock()).catch(()=>{});}catch{}}});
+
  const keys=new Set();let flying=false,lastSpace=-Infinity;const flightVelocity=new THREE.Vector3();
  const hand=createFirstPersonArm({THREE,renderer,camera,cubeMaterials,keys});
  const itemDrops=createItemDrops({THREE,scene,camera,cubeMaterials,chunkAt,solid,collect,EYE});const {spawnDrop,updateDrops}=itemDrops;let lastRender=0;let yaw=0,pitch=0,vy=0,grounded=false,active=false,raf=0,last=0;
