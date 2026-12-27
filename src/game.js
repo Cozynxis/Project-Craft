@@ -1,6 +1,6 @@
 import {createHunger} from "./Player/Hunger.js?v=97";
 import {createFallDamage} from "./Player/FallDamage.js?v=96";
-import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=94";
+import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=98";
 import {createHeadBob} from "./Player/HeadBob.js?v=92";
 import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
 import {createCharacter} from "./Player/Character.js?v=91";

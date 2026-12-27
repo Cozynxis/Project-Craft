@@ -48,7 +48,7 @@ function createMeter(type){
    const before=Math.max(0,Math.min(1,(current-i*2)/2));
    const after=Math.max(0,Math.min(1,(value-i*2)/2));
    const hidden=(1-after)*100;
-   fill.style.clipPath=type==="hunger"?`inset(0 0 0 ${hidden}%)`:`inset(0 ${hidden}% 0 0)`;
+   fill.style.clipPath=`inset(0 ${hidden}% 0 0)`;
    if(animate&&before!==after&&cell.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
     cell.getAnimations().forEach(a=>a.cancel());
     const gain=after>before;
