@@ -1,3 +1,4 @@
+import {plant,decorateGrass,plantMesh} from "./World/Vegetation.js?v=111";
 import {partial,boxes} from "./World/BlockShapes.js?v=105";
 // Deterministic voxel terrain. Coordinates are chunk-local only in storage.
 export const SIZE=16, HEIGHT=128;
@@ -64,6 +65,7 @@ export function createGenerator(seedText,version=2){
    }
    for(let y=0;y<tall;y++)put(wx,h+y,wz,4);
   }
+  decorateGrass({voxels,cx,cz,size:SIZE,height,index,hash,noise});
   return voxels;
  }
  // Original saves stored a whole column's height, not individual blocks.
@@ -100,12 +102,13 @@ export function meshChunk(voxels,neighbor,materialFor){
  const groups=new Map();
  for(let y=0;y<HEIGHT;y++)for(let z=0;z<SIZE;z++)for(let x=0;x<SIZE;x++){
   const id=voxels[index(x,y,z)];if(!id)continue;
+  if(plant(id)){plantMesh(id,x,y,z,materialFor,groups);continue;}
   if(partial(id)){for(const b of boxes(id,(dx,dz)=>neighbor(x+dx,y,z+dz)))for(const [normal,verts] of faces){const mat=materialFor(id,normal[1]),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]},base=g.p.length/3;for(const v of verts){g.p.push(x+b[0]+v[0]*(b[3]-b[0]),y+b[1]+v[1]*(b[4]-b[1]),z+b[2]+v[2]*(b[5]-b[2]));g.n.push(...normal);}g.uv.push(0,0,1,0,1,1,0,1);g.i.push(base,base+1,base+2,base,base+2,base+3);groups.set(mat,g);}continue;}
   for(const [normal,verts] of faces){
    const [dx,dy,dz]=normal,xx=x+dx,yy=y+dy,zz=z+dz;
    if(yy<0)continue;
    const adjacent=yy<HEIGHT?(xx>=0&&xx<SIZE&&zz>=0&&zz<SIZE?voxels[index(xx,yy,zz)]:neighbor(xx,yy,zz)):0;
-   if(adjacent&&!partial(adjacent)&&(adjacent!==5||id===5))continue;
+   if(adjacent&&!plant(adjacent)&&!partial(adjacent)&&(adjacent!==5||id===5))continue;
    const mat=materialFor(id,dy),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]};
    const base=g.p.length/3;
    for(const v of verts){g.p.push(x+v[0],y+v[1],z+v[2]);g.n.push(...normal);}
