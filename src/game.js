@@ -1,3 +1,4 @@
+import {createFallDamage} from "./Player/FallDamage.js?v=95";
 import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=94";
 import {createHeadBob} from "./Player/HeadBob.js?v=92";
 import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
@@ -148,7 +149,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  safeSpawn();if(validPosition){camera.position.fromArray(savedPosition);if(camera.position.y<1||camera.position.y>HEIGHT+100||collides(camera.position,solid))safeSpawn();yaw=Number(config.player.yaw)||0;pitch=Number(config.player.pitch)||0;}
  camera.rotation.set(pitch,yaw,0);camera.updateMatrixWorld(true);
  function resize(){distance=renderDistance(window.craftSettings?.renderDistance);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*(window.craftSettings?.resolution??100)/100);const far=distance*SIZE;scene.fog=window.craftSettings?.fog===false?null:new THREE.Fog(0x89b8e8,far*.84,far*1.04);camera.far=(distance+3)*SIZE*1.5;const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
- function down(e){if(!active)return;if(inventory.isOpen()){if((e.code==="KeyE"||e.code==="Escape")&&!e.repeat){e.preventDefault();inventory.close();}return;}if(document.pointerLockElement!==canvas)return;if(e.code==="KeyE"&&!e.repeat){e.preventDefault();inventory.open();return;}if(creative&&e.code==="Space"&&!e.repeat){const now=performance.now();if(now-lastSpace<300){flying=!flying;flightVelocity.set(0,0,0);vy=0;grounded=false;lastSpace=-Infinity;}else lastSpace=now;}if(e.code==="Digit0"||e.code==="Numpad0"){e.preventDefault();if(!e.repeat)character.cycle();return;}if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)dropSelected();return;}if(/^Digit[1-9]$/.test(e.code)){e.preventDefault();selectSlot(Number(e.code.slice(-1))-1);return;}if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","ControlLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
+ function down(e){if(!active)return;if(inventory.isOpen()){if((e.code==="KeyE"||e.code==="Escape")&&!e.repeat){e.preventDefault();inventory.close();}return;}if(document.pointerLockElement!==canvas)return;if(e.code==="KeyE"&&!e.repeat){e.preventDefault();inventory.open();return;}if(creative&&e.code==="Space"&&!e.repeat){const now=performance.now();if(now-lastSpace<300){flying=!flying;flightVelocity.set(0,0,0);vy=0;grounded=false;lastSpace=-Infinity;}else lastSpace=now;}if(e.code==="Digit0"||e.code==="Numpad0"){e.preventDefault();if(!e.repeat)character.cycle();return;}if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)dropSelected();return;}if(/^Digit[1-9]$/.test(e.code)){e.preventDefault();selectSlot(Number(e.code.slice(-1))-1);return;}if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;fallTracker.reset();return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","ControlLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
  function up(e){keys.delete(e.code);}
  function look(e){if(document.pointerLockElement!==canvas)return;const sensitivity=(window.craftSettings?.sensitivity??100)/100;yaw-=e.movementX*.002*sensitivity;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002*sensitivity*(window.craftSettings?.invertY?-1:1),-1.55,1.55);camera.rotation.set(pitch,yaw,0);}
  function lock(){if(document.pointerLockElement!==canvas)return canvas.requestPointerLock();}
@@ -175,6 +176,28 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   }else raf=requestAnimationFrame(frame);
  }
  const headBob=createHeadBob(THREE);
+ const damageFlash=document.createElement("div");
+ damageFlash.className="fall-damage-flash";
+ if(!creative)canvas.parentElement.append(damageFlash);
+ let damageAnimation;
+ const fallTracker=createFallDamage(amount=>{
+  if(creative||!survivalHUD)return;
+  const hp=Math.max(0,survivalHUD.snapshot().health-amount);
+  survivalHUD.setHealth(hp);
+  damageAnimation?.cancel();
+  damageAnimation=damageFlash.animate([{opacity:.32},{opacity:0}],{duration:380,easing:"ease-out"});
+  if(hp===0){
+   // Respawn on the current loaded surface until the death screen is implemented.
+   const x=Math.floor(camera.position.x),z=Math.floor(camera.position.z);
+   let y=HEIGHT;
+   while(y>0&&!blockAt(x,y-1,z))y--;
+   camera.position.set(x+.5,y+EYE+.01,z+.5);
+   while(collides(camera.position,solid)&&camera.position.y<HEIGHT+EYE+2)camera.position.y+=1;
+   vy=0;grounded=false;
+   fallTracker.reset();
+   survivalHUD.setHealth(20);survivalHUD.setHunger(20);
+  }
+ });
  function frame(now){
   if(!active)return;
   const dt=Math.min(.035,(now-last)/1000||0);last=now;
@@ -185,6 +208,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    camera.fov=THREE.MathUtils.lerp(camera.fov,fov,1-Math.exp(-dt*12));camera.updateProjectionMatrix();
    const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/len*speed,dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len*speed;
    if(flying){
+    fallTracker.reset();
     vy=0;grounded=false;
     const vertical=(keys.has("Space")?1:0)-(keys.has("ShiftLeft")?1:0);
     const blend=1-Math.exp(-dt*(x||z?8:5.5)),verticalBlend=1-Math.exp(-dt*(vertical?10:7));
@@ -194,7 +218,9 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
     for(const axis of ["y","x","z"]){if(Math.abs(flightVelocity[axis])<.025)flightVelocity[axis]=0;if(moveAxis(p,axis,flightVelocity[axis]*dt,solid))flightVelocity[axis]=0;}
    }else{
     if(grounded&&keys.has("Space")){vy=8.9;grounded=false;}
+    const beforeY=p.y;
     vy-=30*dt;const verticalHit=moveAxis(p,"y",vy*dt,solid);grounded=verticalHit&&vy<0;if(verticalHit)vy=0;
+    if(!creative)fallTracker.update(beforeY,p.y,grounded);
     moveAxis(p,"x",dx*dt,solid);moveAxis(p,"z",dz*dt,solid);
    }
    pick();const id=target?target.p.toArray().join(","):"";if(id!==lastBlock){breaking=0;lastBlock=id;}
@@ -208,6 +234,6 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   if(limit>=240||now-lastRender>=interval-0.5){renderer.render(scene,character.isFirstPerson()?headBob.camera(camera):character.renderCamera(dt));if(character.isFirstPerson())hand.renderHand();lastRender=(limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}updateHUD(now);stream(now);scheduleFrame();
  }
  resize();renderer.compile(scene,camera);renderer.render(scene,camera);
- return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{...survivalHUD?.snapshot(),position:camera.position.toArray(),yaw,pitch,hotbar:slots.map(s=>s?{...s}:null),inventory:storage.map(s=>s?{...s}:null),selectedSlot}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);canvas.addEventListener("wheel",wheel,{passive:false});scheduleFrame();},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);clearTimeout(frameTimer);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("wheel",wheel);survivalHUD?.dispose();inventory.dispose();itemDrops.dispose();hand.dispose();character.dispose();edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
+ return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{...survivalHUD?.snapshot(),position:camera.position.toArray(),yaw,pitch,hotbar:slots.map(s=>s?{...s}:null),inventory:storage.map(s=>s?{...s}:null),selectedSlot}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);canvas.addEventListener("wheel",wheel,{passive:false});scheduleFrame();},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);clearTimeout(frameTimer);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("wheel",wheel);damageAnimation?.cancel();damageFlash.remove();survivalHUD?.dispose();inventory.dispose();itemDrops.dispose();hand.dispose();character.dispose();edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
  }catch(error){db?.close();renderer.dispose();throw error;}
 }
