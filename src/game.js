@@ -31,7 +31,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    const url=block.textures[face]||block.textures.all;
    if(!textureIds.has(url.href)){
     const tex=new THREE.CanvasTexture(await blockCanvas(url));tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;
-    textureIds.set(url.href,mats.length);mats.push(new THREE.MeshLambertMaterial({map:tex,alphaTest:block.cutout?.5:0,side:block.cutout?THREE.DoubleSide:THREE.FrontSide}));
+    textureIds.set(url.href,mats.length);mats.push(new (plant(block.numericId)?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({map:tex,alphaTest:block.cutout?.5:0,side:block.cutout?THREE.DoubleSide:THREE.FrontSide}));
    }ids[face]=textureIds.get(url.href);
   }materialIds.set(block.numericId,ids);
  }
@@ -160,7 +160,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  function collect(id,count=1){let remaining=count;for(const dest of [slots,storage])for(const s of dest){if(s?.id===id&&s.count<64){const n=Math.min(64-s.count,remaining);s.count+=n;remaining-=n;}}for(const dest of [slots,storage])for(let i=0;i<dest.length&&remaining;i++){if(!dest[i]){const n=Math.min(64,remaining);dest[i]={id,count:n};remaining-=n;}}if(remaining!==count){renderHotbar();inventory.refresh();}return count-remaining;}
  renderHotbar();
  function edit(place){if(!target)return;const p=target.p.clone();if(place)p.add(target.n);const {x,y,z}=p;if(!chunkAt(x,z)||y<1||y>=HEIGHT)return;
-  if(place){if(!target.n.lengthSq()||(blockAt(x,y,z)&&!plant(blockAt(x,y,z)))||intersectsPlayer(camera.position,x,y,z))return;const s=slots[selectedSlot];if(!s)return;if(setBlock(x,y,z,s.id===9?stairDirection(yaw)+(target.n.y<0||(target.n.y===0&&target.point&&target.point.y-target.p.y>.5)?4:0):s.id)){hand.swing();character.swing();if(!creative){if(--s.count===0)slots[selectedSlot]=null;renderHotbar();}}}
+  if(place){if(!target.n.lengthSq()||(blockAt(x,y,z)&&!plant(blockAt(x,y,z)))||intersectsPlayer(camera.position,x,y,z))return;const s=slots[selectedSlot];if(!s)return;if(plant(s.id)&&((blockAt(x,y-1,z)!==1&&blockAt(x,y-1,z)!==2)||plant(blockAt(x,y,z))||plant(blockAt(target.p.x,target.p.y,target.p.z))))return;if(setBlock(x,y,z,s.id===9?stairDirection(yaw)+(target.n.y<0||(target.n.y===0&&target.point&&target.point.y-target.p.y>.5)?4:0):s.id)){hand.swing();character.swing();if(!creative){if(--s.count===0)slots[selectedSlot]=null;renderHotbar();}}}
   else{const id=blockAt(x,y,z);if(id&&setBlock(x,y,z,0)){burst(p,id);if(!creative&&id!==5&&!plant(id))spawnDrop(p,itemId(id));if(id===4||id===5)leafDecay.changed(x,y,z);}}
  }
  const leafDecay=createLeafDecay({blockAt,loaded:(x,z)=>!!chunkAt(x,z),remove:(x,y,z)=>{if(setBlock(x,y,z,0))burst(new THREE.Vector3(x,y,z),5);}});
