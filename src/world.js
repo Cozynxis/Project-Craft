@@ -1,3 +1,4 @@
+import {WATER,LAKE_LEVEL,isWater,waterSurface} from "./World/Water.js?v=119";
 import {plant,decorateGrass,plantMesh} from "./World/Vegetation.js?v=112";
 import {partial,boxes} from "./World/BlockShapes.js?v=105";
 // Deterministic voxel terrain. Coordinates are chunk-local only in storage.
@@ -43,6 +44,7 @@ export function createGenerator(seedText,version=2){
   for(let z=0;z<SIZE;z++)for(let x=0;x<SIZE;x++){
    const wx=cx*SIZE+x,wz=cz*SIZE+z,h=height(wx,wz);
    for(let y=0;y<h;y++)voxels[index(x,y,z)]=columnBlock(wx,y,wz,h);
+   if(version>=3)for(let y=h;y<LAKE_LEVEL;y++)voxels[index(x,y,z)]=WATER;
   }
   // One candidate per 12-block cell; inspect neighboring cells for cross-chunk crowns.
   for(let gz=Math.floor((cz*SIZE-4)/12);gz<=Math.floor((cz*SIZE+SIZE+3)/12);gz++)for(let gx=Math.floor((cx*SIZE-4)/12);gx<=Math.floor((cx*SIZE+SIZE+3)/12);gx++){
@@ -51,7 +53,7 @@ export function createGenerator(seedText,version=2){
    const density=mix(.09,.55,woodland);
    if(hash(gx,gz,901)>density)continue;
    const wx=gx*12+3+Math.floor(hash(gx,gz,902)*6),wz=gz*12+3+Math.floor(hash(gx,gz,903)*6),h=height(wx,wz);
-   if(h>HEIGHT-10||Math.abs(height(wx+2,wz)-h)>4||Math.abs(height(wx,wz+2)-h)>4)continue;
+   if((version>=3&&h<LAKE_LEVEL)||h>HEIGHT-10||Math.abs(height(wx+2,wz)-h)>4||Math.abs(height(wx,wz+2)-h)>4)continue;
    const tall=4+Math.floor(hash(gx,gz,904)*3);
    function put(x,y,z,id){const lx=x-cx*SIZE,lz=z-cz*SIZE;if(lx<0||lx>=SIZE||lz<0||lz>=SIZE||y<0||y>=HEIGHT)return;const i=index(lx,y,lz);if(voxels[i]===0||(id===4&&voxels[i]===5))voxels[i]=id;}
    // Classic oak silhouette: two broad lower layers, narrower upper layer, cross-shaped cap.
@@ -100,15 +102,29 @@ const faces=[
 ];
 export function meshChunk(voxels,neighbor,materialFor){
  const groups=new Map();
+ const get=(x,y,z)=>y<0?1:y>=HEIGHT?0:x>=0&&x<SIZE&&z>=0&&z<SIZE?voxels[index(x,y,z)]:neighbor(x,y,z);
  for(let y=0;y<HEIGHT;y++)for(let z=0;z<SIZE;z++)for(let x=0;x<SIZE;x++){
   const id=voxels[index(x,y,z)];if(!id)continue;
+  if(isWater(id)){
+   const h=waterSurface(get,x,y,z);
+   for(const [normal,verts] of faces){
+    const [dx,dy,dz]=normal,adj=get(x+dx,y+dy,z+dz);
+    if(dy>0&&isWater(adj)||dy<0&&(isWater(adj)||adj&&!plant(adj)&&!partial(adj)))continue;
+    if(!dy&&adj&&!isWater(adj)&&!plant(adj)&&!partial(adj))continue;
+    const low=!dy&&isWater(adj)?waterSurface(get,x+dx,y,z+dz):0;
+    if(!dy&&low>=h)continue;
+    const mat=materialFor(WATER,dy),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]},base=g.p.length/3;
+    for(const v of verts){g.p.push(x+v[0],y+(v[1]?h:low),z+v[2]);g.n.push(...normal);}
+    g.uv.push(0,0,1,0,1,1,0,1);g.i.push(base,base+1,base+2,base,base+2,base+3);groups.set(mat,g);
+   }continue;
+  }
   if(plant(id)){plantMesh(id,x,y,z,materialFor,groups);continue;}
   if(partial(id)){for(const b of boxes(id,(dx,dz)=>neighbor(x+dx,y,z+dz)))for(const [normal,verts] of faces){const mat=materialFor(id,normal[1]),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]},base=g.p.length/3;for(const v of verts){g.p.push(x+b[0]+v[0]*(b[3]-b[0]),y+b[1]+v[1]*(b[4]-b[1]),z+b[2]+v[2]*(b[5]-b[2]));g.n.push(...normal);}g.uv.push(0,0,1,0,1,1,0,1);g.i.push(base,base+1,base+2,base,base+2,base+3);groups.set(mat,g);}continue;}
   for(const [normal,verts] of faces){
    const [dx,dy,dz]=normal,xx=x+dx,yy=y+dy,zz=z+dz;
    if(yy<0)continue;
    const adjacent=yy<HEIGHT?(xx>=0&&xx<SIZE&&zz>=0&&zz<SIZE?voxels[index(xx,yy,zz)]:neighbor(xx,yy,zz)):0;
-   if(adjacent&&!plant(adjacent)&&!partial(adjacent)&&(adjacent!==5||id===5))continue;
+   if(adjacent&&!isWater(adjacent)&&!plant(adjacent)&&!partial(adjacent)&&(adjacent!==5||id===5))continue;
    const mat=materialFor(id,dy),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]};
    const base=g.p.length/3;
    for(const v of verts){g.p.push(x+v[0],y+v[1],z+v[2]);g.n.push(...normal);}
@@ -125,7 +141,7 @@ export function collides(p,solid){
  const e=1e-6;
  for(let y=Math.floor(p.y-EYE+e);y<=Math.floor(p.y+HEAD-e);y++)
  for(let z=Math.floor(p.z-RADIUS+e);z<=Math.floor(p.z+RADIUS-e);z++)
- for(let x=Math.floor(p.x-RADIUS+e);x<=Math.floor(p.x+RADIUS-e);x++){const id=solid(x,y,z);if(id){for(const b of boxes(id,(dx,dz)=>solid(x+dx,y,z+dz)))if(p.x+RADIUS>x+b[0]+e&&p.x-RADIUS<x+b[3]-e&&p.y+HEAD>y+b[1]+e&&p.y-EYE<y+b[4]-e&&p.z+RADIUS>z+b[2]+e&&p.z-RADIUS<z+b[5]-e)return true;}}
+ for(let x=Math.floor(p.x-RADIUS+e);x<=Math.floor(p.x+RADIUS-e);x++){const id=solid(x,y,z);if(id&&!isWater(id)){for(const b of boxes(id,(dx,dz)=>solid(x+dx,y,z+dz)))if(p.x+RADIUS>x+b[0]+e&&p.x-RADIUS<x+b[3]-e&&p.y+HEAD>y+b[1]+e&&p.y-EYE<y+b[4]-e&&p.z+RADIUS>z+b[2]+e&&p.z-RADIUS<z+b[5]-e)return true;}}
  return false;
 }
 export function moveAxis(p,axis,delta,solid){
@@ -148,7 +164,7 @@ export function raycast(origin,dir,solid,max=5){
  let t=0,n={x:0,y:0,z:0};
  while(t<=max){
   const id=solid(p.x,p.y,p.z);
-  if(id){let best=null;for(const b of boxes(id,(dx,dz)=>solid(p.x+dx,p.y,p.z+dz))){
+  if(id){let best=null;for(const b of isWater(id)?[[0,0,0,1,isWater(solid(p.x,p.y+1,p.z))?1:waterSurface(solid,p.x,p.y,p.z),1]]:boxes(id,(dx,dz)=>solid(p.x+dx,p.y,p.z+dz))){
    let lo=0,hi=max,normal={x:0,y:0,z:0};
    for(let j=0;j<3;j++){const a=axes[j],min=p[a]+b[j],maxA=p[a]+b[j+3];if(!dir[a]){if(origin[a]<min||origin[a]>maxA){hi=-1;break;}continue;}const t1=(min-origin[a])/dir[a],t2=(maxA-origin[a])/dir[a],near=Math.min(t1,t2);if(near>lo){lo=near;normal={x:0,y:0,z:0};normal[a]=-Math.sign(dir[a]);}hi=Math.min(hi,Math.max(t1,t2));}
    if(lo<=hi&&lo<=max&&(!best||lo<best.t))best={t:lo,n:normal};
@@ -158,3 +174,4 @@ export function raycast(origin,dir,solid,max=5){
  }
  return null;
 }
+

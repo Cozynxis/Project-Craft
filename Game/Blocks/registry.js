@@ -47,6 +47,7 @@ export const BLOCKS = Object.freeze([
   {numericId:9,id:"oak_stairs",name:"Oak Stairs",solid:true,breakSeconds:2,textures:{all:asset("./OakPlanks/texture.svg")}},
  {numericId:17,id:"short_grass",name:"Short Grass",solid:false,cutout:true,breakSeconds:.08,creativeCategory:"natural",textures:{all:asset("./ShortGrass/texture.svg?v=112")}},
  {numericId:18,id:"tall_grass",name:"Tall Grass",solid:false,cutout:true,breakSeconds:.08,creativeCategory:"natural",textures:{all:asset("./TallGrass/texture.svg?v=112")}},
+ {numericId:19,id:"water",name:"Water Source",solid:false,fluid:true,breakSeconds:0,creativeCategory:"natural",textures:{all:asset("./Water/texture.svg?v=119")}},
 ]);
 
 export const blockRegistry = Object.freeze(Object.fromEntries(BLOCKS.map(block => [block.id, block])));
@@ -63,3 +64,4 @@ export async function blockCanvas(url) {
   canvas.getContext("2d").drawImage(img, 0, 0, 16, 16);
   return canvas;
 }
+

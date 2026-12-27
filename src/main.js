@@ -261,7 +261,7 @@ async function beginWorldLoading(name){
  try{
   await animate(0,10,250,"Initializing world...");
   await Promise.all([preloadWorldAssets(),animate(10,30,500,"Loading assets...")]);
-  const {prepareGame}=await import("./game.js?v=118");$("#world-loading-note").textContent="Generating and restoring voxel chunks";
+  const {prepareGame}=await import("./game.js?v=119");$("#world-loading-note").textContent="Generating and restoring voxel chunks";
   activeGame=await prepareGame($("#game-canvas"),currentWorld,p=>progress(30+p*65,"Generating terrain..."));
   await animate(95,100,250,"Preparing spawn...");
   saveCurrent(); // Register the world before gameplay can create chunk edits.
@@ -272,7 +272,7 @@ async function beginWorldLoading(name){
  finally{worldLoadRunning=false;$("#world-loading-back").hidden=false;}
 
 }
-function saveWorldDraft(){const name=$("#world-name").value.trim();const status=$("#world-status");status.hidden=false;if(!name){status.textContent="Enter a world name first.";$("#world-name").focus();return;}const seed=$("#world-seed").value.trim()||String(Math.floor(Math.random()*2147483647));currentWorld={id:crypto.randomUUID(),name,seed,generatorVersion:2,...worldSettings,updated:Date.now()};localStorage.setItem("craft-world-draft",JSON.stringify(currentWorld));beginWorldLoading(name);}
+function saveWorldDraft(){const name=$("#world-name").value.trim();const status=$("#world-status");status.hidden=false;if(!name){status.textContent="Enter a world name first.";$("#world-name").focus();return;}const seed=$("#world-seed").value.trim()||String(Math.floor(Math.random()*2147483647));currentWorld={id:crypto.randomUUID(),name,seed,generatorVersion:3,...worldSettings,updated:Date.now()};localStorage.setItem("craft-world-draft",JSON.stringify(currentWorld));beginWorldLoading(name);}
 next.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;clickSound();if(b.dataset.tab)selectWorldTab(b.dataset.tab);else if(b.dataset.setting)cycleWorld(b.dataset.setting);else if(b.id==="world-create")saveWorldDraft();else if(b.id==="world-loading-back"){menuPanel("menu-play-panel");if(menuMotion&&!reducedMotion)menuVoxels?.start();}else if(b.id==="menu-play"){menuPanel("world-list-panel");renderWorlds();}else if(b.id==="menu-skins"){menuPanel("skin-panel");renderSkinMenu($("#skin-options"));}else if(b.id==="menu-settings")openSettings("main");else if(b.classList.contains("menu-back"))menuPanel("menu-home");else if(b.id==="menu-sound"){menuSound=!menuSound;localStorage.setItem("craft-ui-sound",menuSound?"on":"off");updateMenuSettings();}else if(b.id==="menu-motion"){menuMotion=!menuMotion;localStorage.setItem("craft-menu-motion",menuMotion?"on":"off");if(menuMotion&&!reducedMotion)menuVoxels?.start();else menuVoxels?.stop();updateMenuSettings();}});
 updateMenuSettings();
 populateStars();
@@ -313,3 +313,4 @@ $("#settings-done").onclick=()=>{$("#global-settings").hidden=true;};$("#setting
 // Suppress browser menus and shortcuts when the browser permits cancellation.
 document.addEventListener("contextmenu",e=>e.preventDefault(),true);
 window.addEventListener("keydown",e=>{if(e.code==="F12"||(e.ctrlKey&&e.shiftKey&&["KeyI","KeyJ","KeyC"].includes(e.code))||(e.metaKey&&e.altKey&&["KeyI","KeyJ","KeyC"].includes(e.code))){e.preventDefault();e.stopPropagation();}},true);
+
