@@ -1,4 +1,4 @@
-import {partial,boxes} from "./World/BlockShapes.js?v=104";
+import {partial,boxes} from "./World/BlockShapes.js?v=105";
 // Deterministic voxel terrain. Coordinates are chunk-local only in storage.
 export const SIZE=16, HEIGHT=128;
 export const AIR=0, GRASS=1, DIRT=2, STONE=3;
@@ -144,7 +144,12 @@ export function raycast(origin,dir,solid,max=5){
  for(const a of axes){step[a]=Math.sign(dir[a]);delta[a]=dir[a]?Math.abs(1/dir[a]):Infinity;next[a]=dir[a]?((p[a]+(step[a]>0?1:0))-origin[a])/dir[a]:Infinity;}
  let t=0,n={x:0,y:0,z:0};
  while(t<=max){
-  if(solid(p.x,p.y,p.z))return {p:{...p},n};
+  const id=solid(p.x,p.y,p.z);
+  if(id){let best=null;for(const b of boxes(id,(dx,dz)=>solid(p.x+dx,p.y,p.z+dz))){
+   let lo=0,hi=max,normal={x:0,y:0,z:0};
+   for(let j=0;j<3;j++){const a=axes[j],min=p[a]+b[j],maxA=p[a]+b[j+3];if(!dir[a]){if(origin[a]<min||origin[a]>maxA){hi=-1;break;}continue;}const t1=(min-origin[a])/dir[a],t2=(maxA-origin[a])/dir[a],near=Math.min(t1,t2);if(near>lo){lo=near;normal={x:0,y:0,z:0};normal[a]=-Math.sign(dir[a]);}hi=Math.min(hi,Math.max(t1,t2));}
+   if(lo<=hi&&lo<=max&&(!best||lo<best.t))best={t:lo,n:normal};
+  }if(best)return {p:{...p},n:best.n,point:{x:origin.x+dir.x*best.t,y:origin.y+dir.y*best.t,z:origin.z+dir.z*best.t}};}
   const a=axes.reduce((a,b)=>next[a]<=next[b]?a:b);t=next[a];if(!Number.isFinite(t))break;
   p[a]+=step[a];next[a]+=delta[a];n={x:0,y:0,z:0};n[a]=-step[a];
  }
