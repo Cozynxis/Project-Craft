@@ -1,4 +1,4 @@
-import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=93";
+import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=94";
 import {createHeadBob} from "./Player/HeadBob.js?v=92";
 import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
 import {createCharacter} from "./Player/Character.js?v=91";
