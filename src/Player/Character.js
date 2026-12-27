@@ -1,20 +1,22 @@
+import {skinPalette,selectedSkin} from "./Skins.js?v=117";
 import {heldPlantGeometry,isHeldPlant} from "./HeldPlant.js?v=114";
 export function createCharacter({THREE,scene,camera,cubeMaterials,solid,EYE}){
  const root=new THREE.Group();scene.add(root);root.visible=false;
  const view=new THREE.PerspectiveCamera(75,1,.05,110),materials=[],geometries=[];
  function mat(color){const m=new THREE.MeshLambertMaterial({color});materials.push(m);return m;}
- const skin=mat(0xb98465),hair=mat(0x392b24),shirt=mat(0x397d83),pants=mat(0x39465d),shoe=mat(0x25292c),white=mat(0xe9e5db),eye=mat(0x354c56);
+ const palette=skinPalette();const skin=mat(0xb98465),hair=mat(palette.hair),shirt=mat(palette.shirt),pants=mat(palette.pants),shoe=mat(0x25292c),white=mat(0xe9e5db),eye=mat(0x354c56);
  function box(parent,w,h,d,x,y,z,m){const geo=new THREE.BoxGeometry(w,h,d);geometries.push(geo);const mesh=new THREE.Mesh(geo,m);mesh.position.set(x,y,z);parent.add(mesh);return mesh;}
  function joint(x,y,z){const g=new THREE.Group();g.position.set(x,y,z);root.add(g);return g;}
  box(root,.48,.62,.25,0,.91,0,shirt);
  const head=joint(0,1.22,0);box(head,.45,.45,.45,0,.225,0,skin);box(head,.46,.12,.46,0,.40,0,hair);box(head,.45,.22,.07,0,.28,.20,hair);
  for(const x of [-.105,.105]){box(head,.085,.045,.008,x,.23,-.229,white);box(head,.035,.045,.01,x,.23,-.235,eye);}
- const lip=mat(0x75483b),nose=mat(0xc89573),brow=mat(0x52382c),hairLight=mat(0x503b30),shirtDark=mat(0x30666e);
+ const lip=mat(0x75483b),nose=mat(0xc89573),brow=mat(0x52382c),hairLight=mat(0x503b30),shirtDark=mat(palette.trim);
  box(head,.12,.028,.012,0,.105,-.23,lip);box(head,.055,.065,.035,0,.175,-.238,nose);
  for(const x of [-.105,.105])box(head,.09,.023,.012,x,.283,-.23,brow);
  for(const x of [-.19,.19])box(head,.07,.10,.10,x,.35,-.19,hair);
  box(head,.16,.025,.13,-.09,.466,.06,hairLight);
  box(root,.14,.12,.012,-.12,1.02,-.13,shirtDark);box(root,.46,.045,.012,0,.625,-.13,shirtDark);
+ if(selectedSkin()==='girl'){box(head,.45,.43,.12,0,.12,.20,hair);for(const x of [-.205,.205])box(head,.085,.38,.20,x,.10,.08,hair);}
  const arms=[joint(-.36,1.20,0),joint(.36,1.20,0)],legs=[joint(-.125,.60,0),joint(.125,.60,0)];
  for(const a of arms){box(a,.23,.23,.24,0,-.115,0,shirt);box(a,.23,.37,.24,0,-.415,0,skin);}
  for(const l of legs){box(l,.24,.49,.25,0,-.245,0,pants);box(l,.24,.11,.29,0,-.545,-.02,shoe);}

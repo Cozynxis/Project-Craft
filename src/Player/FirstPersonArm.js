@@ -1,9 +1,10 @@
+import {skinPalette} from "./Skins.js?v=117";
 import {heldPlantGeometry,isHeldPlant} from "./HeldPlant.js?v=114";
 export function createFirstPersonArm({THREE,renderer,camera,cubeMaterials,keys}){
  const handScene=new THREE.Scene(),handCamera=new THREE.PerspectiveCamera(55,1,.01,10),handRig=new THREE.Group();
  handScene.add(handRig,new THREE.HemisphereLight(0xffffff,0xaaa090,2.4));const handLight=new THREE.DirectionalLight(0xffffff,1.3);handLight.position.set(-2,4,3);handScene.add(handLight);
  const skinCanvas=document.createElement("canvas");skinCanvas.width=skinCanvas.height=16;const skinCtx=skinCanvas.getContext("2d");skinCtx.fillStyle="#b98465";skinCtx.fillRect(0,0,16,16);for(const [x,y,w,h,c] of [[1,1,3,4,"#c79575"],[9,2,4,3,"#aa7458"],[4,7,3,5,"#c18c6b"],[11,10,3,4,"#a87357"],[0,13,4,3,"#b17d60"]]){skinCtx.fillStyle=c;skinCtx.fillRect(x,y,w,h);}const skinTex=new THREE.CanvasTexture(skinCanvas);skinTex.magFilter=skinTex.minFilter=THREE.NearestFilter;skinTex.colorSpace=THREE.SRGBColorSpace;
- const armGeo=new THREE.BoxGeometry(.30,.88,.30),skinMat=new THREE.MeshLambertMaterial({map:skinTex}),sleeveMat=new THREE.MeshLambertMaterial({color:0x397d83});
+ const armGeo=new THREE.BoxGeometry(.30,.88,.30),skinMat=new THREE.MeshLambertMaterial({map:skinTex}),sleeveMat=new THREE.MeshLambertMaterial({color:skinPalette().shirt});
  const armFaces=[0xc9c9c9,0xeeeeee,0xffffff,0x999999,0xffffff,0xb0b0b0].map(color=>new THREE.MeshLambertMaterial({map:skinTex,color}));const arm=new THREE.Mesh(armGeo,armFaces);arm.position.set(0,-.44,0);handRig.add(arm);const sleeve=new THREE.Mesh(new THREE.BoxGeometry(.305,.20,.305),sleeveMat);sleeve.position.set(0,-.79,0);handRig.add(sleeve);
  const heldGeo=new THREE.BoxGeometry(.46,.46,.46),heldMesh=new THREE.Mesh(heldGeo,cubeMaterials(1));heldMesh.position.set(-.025,.265,-.025);heldMesh.rotation.set(.04,.40,.04);handRig.add(heldMesh);const plantGeo=heldPlantGeometry(THREE,.55);
  let handReady=false;
