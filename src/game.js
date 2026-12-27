@@ -1,3 +1,4 @@
+import {createHeadBob} from "./Player/HeadBob.js?v=92";
 import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
 import {createCharacter} from "./Player/Character.js?v=91";
 import {createInventory} from "./Inventory/Inventory.js?v=91";
@@ -171,6 +172,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    frameTimer=setTimeout(()=>frame(performance.now()),wait);
   }else raf=requestAnimationFrame(frame);
  }
+ const headBob=createHeadBob(THREE);
  function frame(now){
   if(!active)return;
   const dt=Math.min(.035,(now-last)/1000||0);last=now;
@@ -197,10 +199,11 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    if(held&&target&&creative){breaking+=dt;crack.visible=false;if(breaking>=.12){breaking=0;edit(false);}}else if(held&&target){breaking+=dt/((blockInfo(blockAt(target.p.x,target.p.y,target.p.z))?.breakSeconds??.75));crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
    updateDebris(dt);updateDrops(dt);
   }
+  headBob.update(dt,document.pointerLockElement===canvas&&grounded&&!flying&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),keys.has("ControlLeft")||keys.has("ShiftLeft"));
   character.update(dt,{yaw,pitch,moving:document.pointerLockElement===canvas&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),sprint:keys.has("ControlLeft"),flying,grounded,verticalSpeed:vy,mining:held,id:slots[selectedSlot]?.id||0});
   hand.updateHand(dt,{grounded,held,id:slots[selectedSlot]?.id||0});
   const prefs=window.craftSettings||{},limit=prefs.fps??60,interval=1000/Math.max(1,limit);
-  if(limit>=240||now-lastRender>=interval-0.5){renderer.render(scene,character.renderCamera(dt));if(character.isFirstPerson())hand.renderHand();lastRender=(limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}updateHUD(now);stream(now);scheduleFrame();
+  if(limit>=240||now-lastRender>=interval-0.5){renderer.render(scene,character.isFirstPerson()?headBob.camera(camera):character.renderCamera(dt));if(character.isFirstPerson())hand.renderHand();lastRender=(limit>=240||!lastRender||now-lastRender>interval*2)?now:lastRender+interval;hudFrames++;}updateHUD(now);stream(now);scheduleFrame();
  }
  resize();renderer.compile(scene,camera);renderer.render(scene,camera);
  return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{position:camera.position.toArray(),yaw,pitch,hotbar:slots.map(s=>s?{...s}:null),inventory:storage.map(s=>s?{...s}:null),selectedSlot}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);canvas.addEventListener("wheel",wheel,{passive:false});scheduleFrame();},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);clearTimeout(frameTimer);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("wheel",wheel);inventory.dispose();itemDrops.dispose();hand.dispose();character.dispose();edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
