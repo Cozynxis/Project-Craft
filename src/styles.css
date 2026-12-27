@@ -212,3 +212,5 @@
 .armor-placeholder svg{width:72%;height:72%;opacity:.8;image-rendering:pixelated;pointer-events:none}
 
 .inventory-player-canvas{display:block;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}.inventory-avatar{overflow:hidden}
+
+.survival-hud{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 4px 5px;animation:survival-enter .25s ease-out}.survival-meter{display:flex;gap:1px;width:46%}.survival-meter.hunger{flex-direction:row-reverse}.survival-icon{position:relative;flex:1;aspect-ratio:1;max-width:22px;filter:drop-shadow(0 1px 1px #0008)}.survival-icon svg{display:block;width:100%;height:100%}.survival-fill{position:absolute;inset:0;transition:clip-path .22s ease-out}.survival-meter.hunger .survival-fill{transform:scaleX(-1)}@keyframes survival-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){.survival-hud{animation:none}.survival-fill{transition:none}}
