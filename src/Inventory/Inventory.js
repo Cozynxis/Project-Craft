@@ -1,4 +1,4 @@
-import {createCreativeMenu} from "./CreativeMenu.js?v=83";
+import {createCreativeMenu} from "./CreativeMenu.js?v=84";
 export function createInventory({canvas,slots,storage,blockIcon,blockInfo,blocks,creative,onChange,onResume,onDrop}){
  const root=document.createElement("section");root.id="craft-inventory";root.hidden=true;root.setAttribute("role","dialog");root.setAttribute("aria-label","Inventory");canvas.parentElement.append(root);
  let craft=Array(4).fill(null),armor=Array(4).fill(null),offhand=[null];
