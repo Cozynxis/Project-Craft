@@ -4,12 +4,12 @@ import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=98";
 import {createHeadBob} from "./Player/HeadBob.js?v=92";
 import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
 import {createCharacter} from "./Player/Character.js?v=91";
-import {createInventory} from "./Inventory/Inventory.js?v=91";
+import {createInventory} from "./Inventory/Inventory.js?v=100";
 import {createItemDrops} from "./Inventory/ItemDrops.js?v=77";
 import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=74";
 import {createBlockCracks} from "./World/BlockCracks.js?v=74";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=63";
+import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=100";
 import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=53";
 import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js?v=43";
 export async function prepareGame(canvas, config, onProgress=()=>{}) {
@@ -135,7 +135,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   if(place){if(!target.n.lengthSq()||blockAt(x,y,z)||intersectsPlayer(camera.position,x,y,z))return;const s=slots[selectedSlot];if(!s)return;if(setBlock(x,y,z,s.id)){hand.swing();character.swing();if(!creative){if(--s.count===0)slots[selectedSlot]=null;renderHotbar();}}}
   else{const id=blockAt(x,y,z);if(id&&setBlock(x,y,z,0)){burst(p,id);if(!creative)spawnDrop(p,id);}}
  }
- function mouseDown(e){if(document.pointerLockElement!==canvas)return;if(e.button===0){held=true;breaking=0;if(creative){pick();edit(false);hand.swing();}}if(e.button===2&&slots[selectedSlot]){pick();edit(true);}}
+ function mouseDown(e){if(document.pointerLockElement!==canvas)return;if(e.button===0){held=true;breaking=0;if(creative){pick();edit(false);hand.swing();}}if(e.button===2){pick();if(target&&blockAt(target.p.x,target.p.y,target.p.z)===7&&!keys.has("ShiftLeft")){inventory.open(true);return;}if(slots[selectedSlot])edit(true);}}
  function mouseUp(e){if(e.button===0){held=false;breaking=0;crack.visible=false;}}
  function context(e){e.preventDefault();}
  const drawCrack=createBlockCracks(ctx,crackTex);
