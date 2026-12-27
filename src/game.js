@@ -1,4 +1,4 @@
-import {createLeafDecay} from "./World/LeafDecay.js?v=109";
+import {createLeafDecay} from "./World/LeafDecay.js?v=110";
 import {stairDirection,itemId,partial,boxes} from "./World/BlockShapes.js?v=105";
 import {createHunger} from "./Player/Hunger.js?v=97";
 import {createFallDamage} from "./Player/FallDamage.js?v=96";
@@ -143,7 +143,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const hotbar=document.getElementById("game-hotbar"),hotbarName=document.getElementById("hotbar-name");
  const creative=config.mode==="Creative",savedSlots=config.player?.hotbar;
  const survivalHUD=creative?null:createSurvivalHUD(hotbar,config.player);
- const slots=Array.from({length:9},(_,i)=>{const s=savedSlots?.[i];if(s&&materialIds.has(s.id)&&Number.isInteger(s.count)&&s.count>0)return {id:s.id,count:Math.min(64,s.count)};return creative&&BLOCKS[i]?{id:BLOCKS[i].numericId,count:64}:null;});
+ const slots=Array.from({length:9},(_,i)=>{const s=savedSlots?.[i];if(s&&materialIds.has(s.id)&&Number.isInteger(s.count)&&s.count>0)return {id:s.id,count:Math.min(64,s.count)};return !Array.isArray(savedSlots)&&creative&&BLOCKS[i]?{id:BLOCKS[i].numericId,count:64}:null;});
  const storage=Array.from({length:27},(_,i)=>{const s=config.player?.inventory?.[i];return s&&materialIds.has(s.id)&&Number.isInteger(s.count)&&s.count>0?{id:s.id,count:Math.min(64,s.count)}:null;});
  let selectedSlot=Math.max(0,Math.min(8,Number.isInteger(config.player?.selectedSlot)?config.player.selectedSlot:0));
  const blockInfo=id=>BLOCKS.find(b=>b.numericId===itemId(id));
