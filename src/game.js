@@ -115,8 +115,9 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const dir=new THREE.Vector3();
  let shapeKey="",stepVisual=0;
  function updateTargetShape(p){
- const id=blockAt(p.x,p.y,p.z),parts=boxes(id,(dx,dz)=>blockAt(p.x+dx,p.y,p.z+dz)),key=JSON.stringify(parts);if(key===shapeKey)return;shapeKey=key;
+ const id=blockAt(p.x,p.y,p.z),parts=plant(id)?[[.08,0,.08,.92,id===18?1.36:.372,.92]]:boxes(id,(dx,dz)=>blockAt(p.x+dx,p.y,p.z+dz)),key=JSON.stringify(parts);if(key===shapeKey)return;shapeKey=key;
  for(const child of [...outline.children]){child.geometry.dispose();outline.remove(child);}
+ if(plant(id)){const b=parts[0];for(let axis=0;axis<3;axis++){const other=[0,1,2].filter(i=>i!==axis);for(let a=0;a<2;a++)for(let c=0;c<2;c++){const size=[.014,.014,.014],pos=[0,0,0];size[axis]=b[axis+3]-b[axis]+.008;pos[axis]=(b[axis]+b[axis+3])/2-.5;pos[other[0]]=b[other[0]+a*3]-.5;pos[other[1]]=b[other[1]+c*3]-.5;const edge=new THREE.Mesh(new THREE.BoxGeometry(...size),edgeMaterial);edge.position.set(...pos);edge.renderOrder=2;outline.add(edge);}}crack.visible=false;return;}
  const occupied=(x,y,z)=>parts.some(b=>x>=b[0]&&x<b[3]&&y>=b[1]&&y<b[4]&&z>=b[2]&&z<b[5]);
  const positions=[],normals=[],uvs=[],indices=[],edges=new Map();
  const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
@@ -163,7 +164,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   else{const id=blockAt(x,y,z);if(id&&setBlock(x,y,z,0)){burst(p,id);if(!creative&&id!==5&&!plant(id))spawnDrop(p,itemId(id));if(id===4||id===5)leafDecay.changed(x,y,z);}}
  }
  const leafDecay=createLeafDecay({blockAt,loaded:(x,z)=>!!chunkAt(x,z),remove:(x,y,z)=>{if(setBlock(x,y,z,0))burst(new THREE.Vector3(x,y,z),5);}});
- function mouseDown(e){if(document.pointerLockElement!==canvas)return;if(e.button===0){held=true;breaking=0;if(creative){pick();edit(false);hand.swing();}}if(e.button===2){pick();if(target&&blockAt(target.p.x,target.p.y,target.p.z)===7&&!keys.has("ShiftLeft")){inventory.open(true);return;}if(slots[selectedSlot])edit(true);}}
+ function mouseDown(e){if(document.pointerLockElement!==canvas)return;if(e.button===0){held=true;breaking=0;pick();if(creative||(target&&plant(blockAt(target.p.x,target.p.y,target.p.z)))){edit(false);hand.swing();}}if(e.button===2){pick();if(target&&blockAt(target.p.x,target.p.y,target.p.z)===7&&!keys.has("ShiftLeft")){inventory.open(true);return;}if(slots[selectedSlot])edit(true);}}
  function mouseUp(e){if(e.button===0){held=false;breaking=0;crack.visible=false;}}
  function context(e){e.preventDefault();}
  const drawCrack=createBlockCracks(ctx,crackTex);
@@ -264,7 +265,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
     hungerSystem?.update(dt,{sprinting:sprint,distance:Math.hypot(p.x-oldX,p.z-oldZ)});
    }
    pick();const id=target?target.p.toArray().join(","):"";if(id!==lastBlock){breaking=0;lastBlock=id;}
-   if(held&&target&&creative){breaking+=dt;crack.visible=false;if(breaking>=.12){breaking=0;edit(false);}}else if(held&&target){breaking+=dt/((blockInfo(blockAt(target.p.x,target.p.y,target.p.z))?.breakSeconds??.75));crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
+   if(held&&target&&creative){breaking+=dt;crack.visible=false;if(breaking>=.12){breaking=0;edit(false);}}else if(held&&target&&plant(blockAt(target.p.x,target.p.y,target.p.z))){breaking=0;crack.visible=false;edit(false);}else if(held&&target){breaking+=dt/((blockInfo(blockAt(target.p.x,target.p.y,target.p.z))?.breakSeconds??.75));crack.visible=true;crack.position.copy(outline.position);drawCrack(Math.min(1,breaking));if(breaking>=1){breaking=0;edit(false);}}else crack.visible=false;
    updateDebris(dt);updateDrops(dt);
   }
   headBob.update(dt,document.pointerLockElement===canvas&&grounded&&!flying&&["KeyW","KeyA","KeyS","KeyD"].some(k=>keys.has(k)),keys.has("ControlLeft")||keys.has("ShiftLeft"));
