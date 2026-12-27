@@ -11,7 +11,7 @@ export function plantMesh(id,x,y,z,materialFor,groups){
  const mat=materialFor(id,0),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]};
  for(const [a,b] of [[[.08,.08],[.92,.92]],[[.08,.92],[.92,.08]]]){
  const base=g.p.length/3;
- for(const [u,v,h] of [[...a,0],[...b,0],[...b,1],[...a,1]]){g.p.push(x+u,y+h,z+v);g.n.push(0,1,0);}
+ for(const [u,v,h] of [[...a,0],[...b,0],[...b,1],[...a,1]]){g.p.push(x+u,y+h*(id===18?1.45:.85),z+v);g.n.push(0,1,0);}
  g.uv.push(0,0,1,0,1,1,0,1);g.i.push(base,base+1,base+2,base,base+2,base+3);
  }groups.set(mat,g);
 }

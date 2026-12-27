@@ -1,4 +1,4 @@
-import {plant,decorateGrass,plantMesh} from "./World/Vegetation.js?v=111";
+import {plant,decorateGrass,plantMesh} from "./World/Vegetation.js?v=112";
 import {partial,boxes} from "./World/BlockShapes.js?v=105";
 // Deterministic voxel terrain. Coordinates are chunk-local only in storage.
 export const SIZE=16, HEIGHT=128;
