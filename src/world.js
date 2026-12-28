@@ -27,6 +27,12 @@ export function createGenerator(seedText,version=2){
   const cliff=Math.max(0,Math.min(1,(noise(x/24,z/24,0x36)-.48)*8))*mountains*12;
   let h=19+continent*14+(hills-.5)*16+mountains*ridge*ridge*51+cliff+(noise(x/8,z/8,0x19)-.5)*5;
   if(version===1){const distance=Math.max(0,-48-x,x-47,-48-z,z-47);h=mix(oldHeight(x,z),h,smooth(Math.min(1,distance/24)));}
+  if(version>=4){
+   const basin=Math.max(0,(.46-noise(x/75,z/75,0x821))/.46);
+   const pond=Math.max(0,(.27-noise(x/19,z/19,0x822))/.27);
+   const depth=Math.max(basin*2.7,pond*1.6);
+   if(depth>0)h=mix(h,LAKE_LEVEL-2-depth*10,Math.min(1,depth));
+  }
   return Math.max(4,Math.min(HEIGHT-5,Math.floor(h)));
  }
  function columnBlock(x,y,z,h){

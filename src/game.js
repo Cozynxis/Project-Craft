@@ -10,13 +10,13 @@ import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=98";
 import {createHeadBob} from "./Player/HeadBob.js?v=92";
 import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
 import {createCharacter} from "./Player/Character.js?v=120";
-import {createInventory} from "./Inventory/Inventory.js?v=120";
+import {createInventory} from "./Inventory/Inventory.js?v=121";
 import {createItemDrops} from "./Inventory/ItemDrops.js?v=120";
 import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=120";
 import {createBlockCracks} from "./World/BlockCracks.js?v=74";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=120";
-import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=120";
+import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=121";
+import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=121";
 import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js?v=43";
 export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -36,7 +36,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    if(!textureIds.has(url.href)){
     const tex=new THREE.CanvasTexture(await blockCanvas(url,face==="item"?32:16));tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;
     textureIds.set(url.href,mats.length);
-    if(block.fluid){waterTexture=tex;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;mats.push(new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.66,depthWrite:false,side:THREE.DoubleSide}));}
+    if(block.fluid){waterTexture=tex;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;mats.push(new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.72,depthWrite:false,side:THREE.FrontSide}));}
     else mats.push(new (plant(block.numericId)?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({map:tex,alphaTest:block.cutout?.5:0,side:block.cutout?THREE.DoubleSide:THREE.FrontSide}));
    }ids[face]=textureIds.get(url.href);
   }materialIds.set(block.numericId,ids);
@@ -191,7 +191,7 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const blockInfo=id=>BLOCKS.find(b=>b.numericId===itemId(id));
  const iconCache=new Map();
  function cubeMaterials(id){const m=materialIds.get(id);if(id===DOOR)return [mats[m.edge],mats[m.edge],mats[m.edge],mats[m.edge],mats[m.item],mats[m.item]];return [mats[m.side],mats[m.side],mats[m.top],mats[m.bottom],mats[m.side],mats[m.side]];}
- function blockIcon(id){if(iconCache.has(id))return iconCache.get(id);if(plant(id)||id===DOOR){const img=document.createElement('img');img.src=(id===DOOR?blockInfo(id).textures.item:blockInfo(id).textures.all).href;if(id===DOOR)img.style.objectFit="contain";img.className='hotbar-cube';img.style.imageRendering='pixelated';iconCache.set(id,img);return img;}const b=blockInfo(id),side=(b.textures.side||b.textures.all).href,top=(b.textures.top||b.textures.all).href;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 48 46");if(partial(id)){const project=(x,y,z)=>[24+22*(x-z),23+11*(x+z)-22*y];const face=(points,color)=>{const el=document.createElementNS(svg.namespaceURI,"polygon");el.setAttribute("points",points.map(p=>project(...p).join(",")).join(" "));el.setAttribute("fill",color);el.setAttribute("stroke","#795632");el.setAttribute("stroke-width",".7");svg.append(el);};for(const b of boxes(id===9?11:id)){const [x,y,z,X,Y,Z]=b;face([[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]],"#d0aa70");face([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],"#a77d45");face([[X,y,z],[X,y,Z],[X,Y,Z],[X,Y,z]],"#b99056");}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}const faces=[[top,"matrix(1.375 .6875 -1.375 .6875 24 1)",1],[side,"matrix(1.375 .6875 0 1.375 2 12)",.78],[side,"matrix(1.375 -.6875 0 1.375 24 23)",.94]];for(const [url,transform,brightness] of faces){const img=document.createElementNS(svg.namespaceURI,"image");img.setAttribute("href",url);img.setAttribute("width","16");img.setAttribute("height","16");img.setAttribute("transform",transform);img.style.filter="brightness("+brightness+")";img.style.imageRendering="pixelated";svg.append(img);}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}
+ function blockIcon(id){if(iconCache.has(id))return iconCache.get(id);if(plant(id)||id===DOOR){const img=document.createElement('img');img.src=(id===DOOR?blockInfo(id).textures.item:blockInfo(id).textures.all).href;if(id===DOOR){img.style.objectFit="contain";img.style.position="absolute";img.style.inset="11%";img.style.width="78%";img.style.height="78%";}img.className='hotbar-cube';img.style.imageRendering='pixelated';iconCache.set(id,img);return img;}const b=blockInfo(id),side=(b.textures.side||b.textures.all).href,top=(b.textures.top||b.textures.all).href;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 48 46");if(partial(id)){const project=(x,y,z)=>[24+22*(x-z),23+11*(x+z)-22*y];const face=(points,color)=>{const el=document.createElementNS(svg.namespaceURI,"polygon");el.setAttribute("points",points.map(p=>project(...p).join(",")).join(" "));el.setAttribute("fill",color);el.setAttribute("stroke","#795632");el.setAttribute("stroke-width",".7");svg.append(el);};for(const b of boxes(id===9?11:id)){const [x,y,z,X,Y,Z]=b;face([[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]],"#d0aa70");face([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],"#a77d45");face([[X,y,z],[X,y,Z],[X,Y,Z],[X,Y,z]],"#b99056");}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}const faces=[[top,"matrix(1.375 .6875 -1.375 .6875 24 1)",1],[side,"matrix(1.375 .6875 0 1.375 2 12)",.78],[side,"matrix(1.375 -.6875 0 1.375 24 23)",.94]];for(const [url,transform,brightness] of faces){const img=document.createElementNS(svg.namespaceURI,"image");img.setAttribute("href",url);img.setAttribute("width","16");img.setAttribute("height","16");img.setAttribute("transform",transform);img.style.filter="brightness("+brightness+")";img.style.imageRendering="pixelated";svg.append(img);}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}
  function throwStack(id,count){const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const pos=camera.position.clone().addScaledVector(dir,.55);pos.y-=.45;spawnDrop(pos,id,dir.multiplyScalar(2.1).add(new THREE.Vector3(0,1.2,0)),1.25,count);}
  function dropSelected(){const s=slots[selectedSlot];if(!s)return;const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const pos=camera.position.clone().addScaledVector(dir,.55);pos.y-=.45;spawnDrop(pos,s.id,dir.multiplyScalar(2.1).add(new THREE.Vector3(0,1.2,0)),1.25);if(--s.count===0)slots[selectedSlot]=null;renderHotbar();hand.swing(.22);}
  function renderHotbar(){hotbar.replaceChildren();slots.forEach((s,i)=>{const cell=document.createElement("div");cell.className="hotbar-slot"+(i===selectedSlot?" selected":"");const num=document.createElement("small");num.textContent=i+1;cell.append(num);if(s){cell.append(blockIcon(s.id).cloneNode(true));if(!creative||s.count>1){const count=document.createElement("span");count.textContent=s.count;cell.append(count);}}hotbar.append(cell);});hotbarName.textContent=slots[selectedSlot]?blockInfo(slots[selectedSlot].id).name:"";}
@@ -330,7 +330,14 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
     const current=swimming.current(p),vertical=keys.has("Space")?3.3:keys.has("ShiftLeft")?-2.8:swimming.head(p)?.65:-.35;
     vy=THREE.MathUtils.lerp(vy,vertical+current.y,1-Math.exp(-dt*8));
     if(moveAxis(p,"y",vy*dt,solid))vy=0;
-    moveAxis(p,"x",(dx+current.x)*dt,solid);moveAxis(p,"z",(dz+current.z)*dt,solid);
+    for(const [axis,delta] of [["x",(dx+current.x)*dt],["z",(dz+current.z)*dt]]){
+     const start=p[axis],height=p.y;
+     if(moveAxis(p,axis,delta,solid)&&keys.has("Space")&&!swimming.head(p)&&Math.abs(delta)>1e-6){
+      const stopped=p[axis];p[axis]=start;
+      if(!moveAxis(p,"y",1.05,solid)&&!moveAxis(p,axis,delta,solid)){vy=3.8;}
+      else{p[axis]=stopped;p.y=height;}
+     }
+    }
     hungerSystem?.update(dt,{sprinting:false,distance:0});
    }else{
     if(grounded&&keys.has("Space")){vy=8.9;grounded=false;}
