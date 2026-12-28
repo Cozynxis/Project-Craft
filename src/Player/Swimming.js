@@ -21,3 +21,46 @@ export function createSwimming({get,eye,player,creative,damage,hotbar}){
  }
  return {head,body,update,current:p=>waterCurrent(get,p.x,p.y-eye+.3,p.z),reset(){air=MAX_AIR;damageTime=0;},snapshot:()=>({oxygen:air}),dispose:()=>row.remove()};
 }
+
+
+// A shore exit uses collision-checked movement every frame, never a position snap.
+export function createSwimMotion({moveAxis,solid,head,current}){
+ let climb=null,landJumpBlocked=false;
+ function reset(){climb=null;landJumpBlocked=false;}
+ function continuing(p,dx,dz,jump,dive){
+  if(!jump)landJumpBlocked=false;
+  if(climb&&(!jump||dive||Math.sign(climb.axis==="x"?dx:dz)!==climb.direction||
+    Math.hypot(p.x-climb.x,p.z-climb.z)>.65||Math.abs(p.y-climb.y)>1.35))reset();
+  return !!climb;
+ }
+ function tryClimb(p,axis,delta){
+  const probe={x:p.x,y:p.y,z:p.z};
+  moveAxis(probe,"y",1.3,solid);
+  const ceiling=probe.y,rise=ceiling-p.y;
+  if(rise<.005||moveAxis(probe,axis,Math.sign(delta)*Math.max(.05,Math.abs(delta)),solid))return;
+  // Find the actual ledge height rather than always lifting a full block.
+  if(!moveAxis(probe,"y",-rise,solid)||probe.y-p.y<.005)return;
+  climb={axis,direction:Math.sign(delta),x:p.x,y:p.y,z:p.z,target:Math.min(ceiling,probe.y+.001)};
+ }
+ function step(p,dt,{dx,dz,jump,dive,vy}){
+  if(dt<=0)return vy;
+  const flow=current(p);
+  const vertical=jump?3.3:dive?-2.8:head(p)?.65:-.35;
+  const targetSpeed=climb?4.2:vertical+flow.y;
+  vy+=(targetSpeed-vy)*(1-Math.exp(-dt*8));
+  let finished=false;
+  if(climb){
+   const rise=Math.min(Math.max(0,vy)*dt,Math.max(0,climb.target-p.y));
+   if(moveAxis(p,"y",rise,solid)){reset();vy=0;}
+   else if(p.y>=climb.target-1e-5){finished=true;vy=0;}
+  }else if(moveAxis(p,"y",vy*dt,solid))vy=0;
+  for(const [axis,delta,intent] of [["x",(dx+flow.x)*dt,dx],["z",(dz+flow.z)*dt,dz]]){
+   if(moveAxis(p,axis,delta,solid)&&!climb&&!finished&&jump&&!dive&&!head(p)&&Math.abs(intent)>1e-6&&Math.sign(intent)===Math.sign(delta)){
+    tryClimb(p,axis,delta);
+   }
+  }
+  if(finished){climb=null;landJumpBlocked=true;}
+  return vy;
+ }
+ return {continuing,step,reset,landJumpBlocked:()=>landJumpBlocked};
+}

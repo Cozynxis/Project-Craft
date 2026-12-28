@@ -1,6 +1,6 @@
 import {DOOR,isDoor,doorUpper,doorPanelFace,planDoorPlace,planDoorToggle,planDoorRemove} from "./World/Door.js?v=120";
 import {WATER,WATER_TICK,isWater,waterItem,waterHeight,createWaterSimulation} from "./World/Water.js?v=119";
-import {createSwimming} from "./Player/Swimming.js?v=119";
+import {createSwimming,createSwimMotion} from "./Player/Swimming.js?v=122";
 import {plant} from "./World/Vegetation.js?v=112";
 import {createLeafDecay} from "./World/LeafDecay.js?v=110";
 import {stairDirection,itemId,partial,boxes} from "./World/BlockShapes.js?v=120";
@@ -254,11 +254,11 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  let underwater=false;
  function updateWaterView(force=false){const under=swimming.head(camera.position);if(!force&&under===underwater)return;underwater=under;const far=distance*SIZE;scene.background.set(under?0x285e78:0x89b8e8);scene.fog=under?new THREE.Fog(0x285e78,.3,13):window.craftSettings?.fog===false?null:new THREE.Fog(0x89b8e8,far*.84,far*1.04);}
  function resize(){distance=renderDistance(window.craftSettings?.renderDistance);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)*(window.craftSettings?.resolution??100)/100);updateWaterView(true);camera.far=(distance+3)*SIZE*1.5;const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
- function down(e){if(!active)return;if(inventory.isOpen()){if((e.code==="KeyE"||e.code==="Escape")&&!e.repeat){e.preventDefault();inventory.close();}return;}if(document.pointerLockElement!==canvas)return;if(e.code==="KeyE"&&!e.repeat){e.preventDefault();inventory.open();return;}if(e.code==="KeyW"&&!e.repeat){const now=performance.now();doubleSprint=now-lastForward<300;lastForward=now;}if(creative&&e.code==="Space"&&!e.repeat&&(flying||!swimming.body(camera.position))){const now=performance.now();if(now-lastSpace<300){flying=!flying;flightVelocity.set(0,0,0);vy=0;grounded=false;lastSpace=-Infinity;}else lastSpace=now;}if(e.code==="Digit0"||e.code==="Numpad0"){e.preventDefault();if(!e.repeat)character.cycle();return;}if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)dropSelected();return;}if(/^Digit[1-9]$/.test(e.code)){e.preventDefault();selectSlot(Number(e.code.slice(-1))-1);return;}if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z))&&!isWater(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;fallTracker.reset();return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","AltLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
+ function down(e){if(!active)return;if(inventory.isOpen()){if((e.code==="KeyE"||e.code==="Escape")&&!e.repeat){e.preventDefault();inventory.close();}return;}if(document.pointerLockElement!==canvas)return;if(e.code==="KeyE"&&!e.repeat){e.preventDefault();inventory.open();return;}if(e.code==="KeyW"&&!e.repeat){const now=performance.now();doubleSprint=now-lastForward<300;lastForward=now;}if(creative&&e.code==="Space"&&!e.repeat&&(flying||!swimming.body(camera.position))){const now=performance.now();if(now-lastSpace<300){flying=!flying;flightVelocity.set(0,0,0);vy=0;grounded=false;lastSpace=-Infinity;}else lastSpace=now;}if(e.code==="Digit0"||e.code==="Numpad0"){e.preventDefault();if(!e.repeat)character.cycle();return;}if(e.code==="KeyQ"){e.preventDefault();if(!e.repeat)dropSelected();return;}if(/^Digit[1-9]$/.test(e.code)){e.preventDefault();selectSlot(Number(e.code.slice(-1))-1);return;}if(e.code==="KeyF"){e.preventDefault();if(e.repeat)return;const p=camera.position,x=Math.floor(p.x),z=Math.floor(p.z);if(!chunkAt(x,z))return;let y=HEIGHT-1;while(y>0&&![1,2,3].includes(blockAt(x,y,z))&&!isWater(blockAt(x,y,z)))y--;p.set(x+.5,y+1+EYE+.001,z+.5);while(collides(p,solid)&&p.y<HEIGHT+EYE+2)p.y+=1;vy=0;grounded=false;swimMotion.reset();fallTracker.reset();return;}if(["KeyW","KeyA","KeyS","KeyD","Space","ShiftLeft","AltLeft"].includes(e.code)){e.preventDefault();keys.add(e.code);}}
  function up(e){keys.delete(e.code);if(e.code==='KeyW')doubleSprint=false;}
  function look(e){if(document.pointerLockElement!==canvas)return;const sensitivity=(window.craftSettings?.sensitivity??100)/100;yaw-=e.movementX*.002*sensitivity;pitch=THREE.MathUtils.clamp(pitch-e.movementY*.002*sensitivity*(window.craftSettings?.invertY?-1:1),-1.55,1.55);camera.rotation.set(pitch,yaw,0);}
  function lock(){if(document.pointerLockElement!==canvas)return canvas.requestPointerLock();}
- function clear(){keys.clear();doubleSprint=false;lastForward=-Infinity;held=false;breaking=0;crack.visible=false;}
+ function clear(){swimMotion.reset();keys.clear();doubleSprint=false;lastForward=-Infinity;held=false;breaking=0;crack.visible=false;}
  const fpsLabel=document.getElementById("game-fps"),coordsLabel=document.getElementById("game-coords");
  let hudFrames=0,hudStart=0,hudLast=0,measuredFPS=null;
  function updateHUD(now){
@@ -300,24 +300,28 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
    while(collides(camera.position,solid)&&camera.position.y<HEIGHT+EYE+2)camera.position.y+=1;
    vy=0;grounded=false;
    fallTracker.reset();
-   survivalHUD.setHealth(20);survivalHUD.setHunger(20);hungerSystem?.reset();swimming.reset();
+   survivalHUD.setHealth(20);survivalHUD.setHunger(20);hungerSystem?.reset();swimming.reset();swimMotion.reset();
   }
  }
  const fallTracker=createFallDamage(applySurvivalDamage);
  const hungerSystem=creative?null:createHunger({hud:survivalHUD,damage:applySurvivalDamage,player:config.player});
  const swimming=createSwimming({get:blockAt,eye:EYE,player:config.player,creative,damage:applySurvivalDamage,hotbar});
+ const swimMotion=createSwimMotion({moveAxis,solid,head:swimming.head,current:swimming.current});
  function frame(now){
   if(!active)return;
   const dt=Math.min(.035,(now-last)/1000||0);last=now;
   if(document.pointerLockElement===canvas){
    const p=camera.position,x=(keys.has("KeyD")?1:0)-(keys.has("KeyA")?1:0),z=(keys.has("KeyS")?1:0)-(keys.has("KeyW")?1:0),len=Math.hypot(x,z)||1;
-   const wet=swimming.body(p);
+   const moveX=(x*Math.cos(yaw)+z*Math.sin(yaw))/len,moveZ=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len;
+   const jump=keys.has("Space"),dive=keys.has("ShiftLeft");
+   const climbing=swimMotion.continuing(p,moveX,moveZ,jump,dive);
+   const wet=swimming.body(p)||climbing;
    const sprint=((doubleSprint||keys.has("AltLeft"))||(!flying&&!wet&&keys.has("ShiftLeft")))&&keys.has("KeyW")&&(creative||hungerSystem.canSprint()),speed=flying?(sprint?15:8):wet?(sprint?3.5:2.4):(sprint?6.2:4.3);
    const baseFov=window.craftSettings?.fov??75,fov=baseFov+(sprint&&window.craftSettings?.sprintFov!==false?5:0);
    camera.fov=THREE.MathUtils.lerp(camera.fov,fov,1-Math.exp(-dt*12));camera.updateProjectionMatrix();
-   const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))/len*speed,dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))/len*speed;
+   const dx=moveX*speed,dz=moveZ*speed;
    if(flying){
-    fallTracker.reset();
+    swimMotion.reset();fallTracker.reset();
     vy=0;grounded=false;
     const vertical=(keys.has("Space")?1:0)-(keys.has("ShiftLeft")?1:0);
     const blend=1-Math.exp(-dt*(x||z?8:5.5)),verticalBlend=1-Math.exp(-dt*(vertical?10:7));
@@ -327,20 +331,10 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
     for(const axis of ["y","x","z"]){if(Math.abs(flightVelocity[axis])<.025)flightVelocity[axis]=0;if(moveAxis(p,axis,flightVelocity[axis]*dt,solid))flightVelocity[axis]=0;}
    }else if(wet){
     fallTracker.reset();grounded=false;
-    const current=swimming.current(p),vertical=keys.has("Space")?3.3:keys.has("ShiftLeft")?-2.8:swimming.head(p)?.65:-.35;
-    vy=THREE.MathUtils.lerp(vy,vertical+current.y,1-Math.exp(-dt*8));
-    if(moveAxis(p,"y",vy*dt,solid))vy=0;
-    for(const [axis,delta] of [["x",(dx+current.x)*dt],["z",(dz+current.z)*dt]]){
-     const start=p[axis],height=p.y;
-     if(moveAxis(p,axis,delta,solid)&&keys.has("Space")&&!swimming.head(p)&&Math.abs(delta)>1e-6){
-      const stopped=p[axis];p[axis]=start;
-      if(!moveAxis(p,"y",1.05,solid)&&!moveAxis(p,axis,delta,solid)){vy=3.8;}
-      else{p[axis]=stopped;p.y=height;}
-     }
-    }
+    vy=swimMotion.step(p,dt,{dx,dz,jump,dive,vy});
     hungerSystem?.update(dt,{sprinting:false,distance:0});
    }else{
-    if(grounded&&keys.has("Space")){vy=8.9;grounded=false;}
+    if(grounded&&jump&&!swimMotion.landJumpBlocked()){vy=8.9;grounded=false;}
     const beforeY=p.y;
     vy-=30*dt;const verticalHit=moveAxis(p,"y",vy*dt,solid);grounded=verticalHit&&vy<0;if(verticalHit)vy=0;
     if(!creative)fallTracker.update(beforeY,p.y,grounded);
@@ -371,5 +365,6 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{...survivalHUD?.snapshot(),...hungerSystem?.snapshot(),...swimming.snapshot(),position:camera.position.toArray(),yaw,pitch,hotbar:slots.map(s=>s?{...s}:null),inventory:storage.map(s=>s?{...s}:null),selectedSlot}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);canvas.addEventListener("wheel",wheel,{passive:false});scheduleFrame();},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);clearTimeout(frameTimer);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("wheel",wheel);damageAnimation?.cancel();damageFlash.remove();swimming.dispose();survivalHUD?.dispose();inventory.dispose();itemDrops.dispose();hand.dispose();character.dispose();edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
  }catch(error){db?.close();renderer.dispose();throw error;}
 }
+
 
 
