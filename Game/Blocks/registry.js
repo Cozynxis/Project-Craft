@@ -48,6 +48,7 @@ export const BLOCKS = Object.freeze([
  {numericId:17,id:"short_grass",name:"Short Grass",solid:false,cutout:true,breakSeconds:.08,creativeCategory:"natural",textures:{all:asset("./ShortGrass/texture.svg?v=112")}},
  {numericId:18,id:"tall_grass",name:"Tall Grass",solid:false,cutout:true,breakSeconds:.08,creativeCategory:"natural",textures:{all:asset("./TallGrass/texture.svg?v=112")}},
  {numericId:19,id:"water",name:"Water Source",solid:false,fluid:true,breakSeconds:0,creativeCategory:"natural",textures:{all:asset("./Water/texture.svg?v=119")}},
+ {numericId:28,id:"oak_door",name:"Oak Door",solid:true,breakSeconds:1.6,creativeCategory:"functional",textures:{all:asset("./OakDoor/lower.svg"),upper:asset("./OakDoor/upper.svg"),edge:asset("./OakDoor/edge.svg"),item:asset("./OakDoor/item.svg")}},
 ]);
 
 export const blockRegistry = Object.freeze(Object.fromEntries(BLOCKS.map(block => [block.id, block])));
@@ -55,13 +56,14 @@ export const blocks = Object.freeze(Object.fromEntries(BLOCKS.map(block => [bloc
 export const getBlock = id => BLOCKS.find(block => block.id === id || block.numericId === id) ?? null;
 export const listBlocks = () => [...BLOCKS];
 
-export async function blockCanvas(url) {
+export async function blockCanvas(url, height=16) {
   const img = new Image();
   img.src = url.href;
   await img.decode();
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 16;
-  canvas.getContext("2d").drawImage(img, 0, 0, 16, 16);
+  canvas.width = 16; canvas.height = height;
+  canvas.getContext("2d").drawImage(img, 0, 0, 16, height);
   return canvas;
 }
+
 

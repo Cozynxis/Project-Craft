@@ -1,4 +1,4 @@
-import {matchRecipe} from "./Recipes.js?v=103";
+import {matchRecipe} from "./Recipes.js?v=120";
 import {createCreativeMenu} from "./CreativeMenu.js?v=85";
 export function createInventory({canvas,slots,storage,blockIcon,blockInfo,blocks,creative,onChange,onResume,onDrop,playerPreview}){
  const root=document.createElement("section");root.id="craft-inventory";root.hidden=true;root.setAttribute("role","dialog");root.setAttribute("aria-label","Inventory");canvas.parentElement.append(root);
@@ -47,3 +47,4 @@ function render(){playerPreview?.detach();tip.hidden=true;cells.length=0;lastCli
  function close(){if(root.hidden)return;if(carried&&fromCatalog){carried=null;origin=null;fromCatalog=false;paintCursor();}if(carried){const destinations=origin?[origin.arr,...[storage,slots].filter(a=>a!==origin.arr)]:[storage,slots];for(const dest of destinations){for(const t of dest){if(t?.id===carried.id&&t.count<64){const n=Math.min(64-t.count,carried.count);t.count+=n;carried.count-=n;}}if(carried.count){const j=dest.indexOf(null);if(j>=0){dest[j]={...carried};carried.count=0;}}}if(carried.count){paintCursor();render();return;}carried=null;origin=null;paintCursor();}for(let i=0;i<craft.length;i++){const s=craft[i];if(!s)continue;for(const dest of [storage,slots]){for(const t of dest){if(t?.id===s.id&&t.count<64){const n=Math.min(64-t.count,s.count);t.count+=n;s.count-=n;}}if(s.count){const j=dest.indexOf(null);if(j>=0){dest[j]={...s};s.count=0;}}}if(s.count){render();return;}craft[i]=null;}root.hidden=true;playerPreview?.detach();onChange();onResume();}
  return {open(table=false){tableMode=table;craft=Array(table?9:4).fill(null);root.hidden=false;if(creative)activeTab=table?'inventory':'building';render();if(document.pointerLockElement===canvas)document.exitPointerLock();},close,isOpen:()=>!root.hidden,refresh(){if(!root.hidden)refreshCells();},dispose(){playerPreview?.dispose();root.remove();}};
 }
+

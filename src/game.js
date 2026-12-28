@@ -1,21 +1,22 @@
+import {DOOR,isDoor,doorUpper,doorPanelFace,planDoorPlace,planDoorToggle,planDoorRemove} from "./World/Door.js?v=120";
 import {WATER,WATER_TICK,isWater,waterItem,waterHeight,createWaterSimulation} from "./World/Water.js?v=119";
 import {createSwimming} from "./Player/Swimming.js?v=119";
 import {plant} from "./World/Vegetation.js?v=112";
 import {createLeafDecay} from "./World/LeafDecay.js?v=110";
-import {stairDirection,itemId,partial,boxes} from "./World/BlockShapes.js?v=105";
+import {stairDirection,itemId,partial,boxes} from "./World/BlockShapes.js?v=120";
 import {createHunger} from "./Player/Hunger.js?v=97";
 import {createFallDamage} from "./Player/FallDamage.js?v=96";
 import {createSurvivalHUD} from "./UI/SurvivalHUD.js?v=98";
 import {createHeadBob} from "./Player/HeadBob.js?v=92";
 import {createPlayerPreview} from "./Inventory/PlayerPreview.js?v=91";
-import {createCharacter} from "./Player/Character.js?v=118";
-import {createInventory} from "./Inventory/Inventory.js?v=103";
-import {createItemDrops} from "./Inventory/ItemDrops.js?v=107";
-import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=118";
+import {createCharacter} from "./Player/Character.js?v=120";
+import {createInventory} from "./Inventory/Inventory.js?v=120";
+import {createItemDrops} from "./Inventory/ItemDrops.js?v=120";
+import {createFirstPersonArm} from "./Player/FirstPersonArm.js?v=120";
 import {createBlockCracks} from "./World/BlockCracks.js?v=74";
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
-import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=119";
-import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=119";
+import {BLOCKS,blockCanvas} from "../Game/Blocks/registry.js?v=120";
+import {SIZE,HEIGHT,GRASS,chunkCoord,local,index,key,renderDistance,createGenerator,meshChunk,EYE,collides,moveAxis,intersectsPlayer,raycast} from "./world.js?v=120";
 import {openChunkDB,migrateChunks,readChunk,writeChunk} from "./chunk-store.js?v=43";
 export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -30,17 +31,17 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  let waterTexture=null;
  const mats=[],materialIds=new Map(),textureIds=new Map();
  for(const block of BLOCKS){
-  const ids={};for(const face of ["top","side","bottom"]){
+  const ids={};for(const face of ["top","side","bottom",...(block.numericId===DOOR?["upper","edge","item"]:[])]){
    const url=block.textures[face]||block.textures.all;
    if(!textureIds.has(url.href)){
-    const tex=new THREE.CanvasTexture(await blockCanvas(url));tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;
+    const tex=new THREE.CanvasTexture(await blockCanvas(url,face==="item"?32:16));tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.colorSpace=THREE.SRGBColorSpace;
     textureIds.set(url.href,mats.length);
     if(block.fluid){waterTexture=tex;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;mats.push(new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:.66,depthWrite:false,side:THREE.DoubleSide}));}
     else mats.push(new (plant(block.numericId)?THREE.MeshBasicMaterial:THREE.MeshLambertMaterial)({map:tex,alphaTest:block.cutout?.5:0,side:block.cutout?THREE.DoubleSide:THREE.FrontSide}));
    }ids[face]=textureIds.get(url.href);
   }materialIds.set(block.numericId,ids);
  }
- const materialFor=(id,dy)=>{const m=materialIds.get(waterItem(itemId(id)));if(!m)throw Error('Missing block material '+id);return m[dy>0?"top":dy<0?"bottom":"side"];};
+ const materialFor=(id,dy,normal)=>{const m=materialIds.get(waterItem(itemId(id)));if(!m)throw Error('Missing block material '+id);if(isDoor(id))return normal&&!doorPanelFace(id,normal)?m.edge:doorUpper(id)?m.upper:m.side;return m[dy>0?"top":dy<0?"bottom":"side"];};
  const terrain=new THREE.Group();scene.add(terrain);
  const chunks=new Map(),dirtyMeshes=new Set(),pending=new Set();
  let loading=false,streamStopped=false,storageError=null,streamError=null,distance=renderDistance(window.craftSettings?.renderDistance);
@@ -106,6 +107,19 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
   // Immediate rebuild for the edited chunk; adjacent boundary meshes follow.
   if(defer)dirtyMeshes.add(key(c.cx,c.cz));else{rebuild(c);dirtyMeshes.delete(key(c.cx,c.cz));}return true;
  }
+ // Both halves share one chunk. Update them before writing or rebuilding it.
+ function applyDoorChanges(changes){
+  if(!changes||changes.some(([x,y,z])=>!chunkAt(x,z)||y<1||y>=HEIGHT))return false;
+  const touched=new Set();
+  for(const [x,y,z,id] of changes)if(setBlock(x,y,z,id,true)){
+   fluid.changed(x,y,z);touched.add(chunkAt(x,z));
+  }
+  for(const c of touched){fluidWrites.delete(c);saveChunk(c);rebuild(c);dirtyMeshes.delete(key(c.cx,c.cz));}
+  return touched.size>0;
+ }
+ function doorBlocked(changes){
+  return collides(camera.position,(x,y,z)=>changes.find(([a,b,c])=>a===x&&b===y&&c===z)?.[3]||0);
+ }
  function positions(cx,cz,r){const list=[];for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++)list.push([cx+dx,cz+dz]);return list.sort((a,b)=>Math.max(Math.abs(a[0]-cx),Math.abs(a[1]-cz))-Math.max(Math.abs(b[0]-cx),Math.abs(b[1]-cz))||Math.hypot(a[0]-cx,a[1]-cz)-Math.hypot(b[0]-cx,b[1]-cz));}
  const savedPosition=config.player?.position;
  const validPosition=Array.isArray(savedPosition)&&savedPosition.length===3&&savedPosition.every(Number.isFinite)&&Math.abs(savedPosition[0])<1e8&&Math.abs(savedPosition[2])<1e8;
@@ -141,9 +155,9 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  const dir=new THREE.Vector3();
  let shapeKey="",stepVisual=0;
  function updateTargetShape(p){
- const id=blockAt(p.x,p.y,p.z),parts=isWater(id)?[[0,0,0,1,isWater(blockAt(p.x,p.y+1,p.z))?1:waterHeight(id),1]]:plant(id)?[[.08,0,.08,.92,id===18?1.36:.372,.92]]:boxes(id,(dx,dz)=>blockAt(p.x+dx,p.y,p.z+dz)),key=JSON.stringify(parts);if(key===shapeKey)return;shapeKey=key;
+ const id=blockAt(p.x,p.y,p.z),parts=isDoor(id)?boxes(id).map(b=>[b[0],doorUpper(id)?-1:0,b[2],b[3],doorUpper(id)?1:2,b[5]]):isWater(id)?[[0,0,0,1,isWater(blockAt(p.x,p.y+1,p.z))?1:waterHeight(id),1]]:plant(id)?[[.08,0,.08,.92,id===18?1.36:.372,.92]]:boxes(id,(dx,dz)=>blockAt(p.x+dx,p.y,p.z+dz)),key=JSON.stringify(parts);if(key===shapeKey)return;shapeKey=key;
  for(const child of [...outline.children]){child.geometry.dispose();outline.remove(child);}
- if(plant(id)||isWater(id)){const b=parts[0];for(let axis=0;axis<3;axis++){const other=[0,1,2].filter(i=>i!==axis);for(let a=0;a<2;a++)for(let c=0;c<2;c++){const size=[.014,.014,.014],pos=[0,0,0];size[axis]=b[axis+3]-b[axis]+.008;pos[axis]=(b[axis]+b[axis+3])/2-.5;pos[other[0]]=b[other[0]+a*3]-.5;pos[other[1]]=b[other[1]+c*3]-.5;const edge=new THREE.Mesh(new THREE.BoxGeometry(...size),edgeMaterial);edge.position.set(...pos);edge.renderOrder=2;outline.add(edge);}}crack.visible=false;return;}
+ if(plant(id)||isWater(id)||isDoor(id)){const b=parts[0];for(let axis=0;axis<3;axis++){const other=[0,1,2].filter(i=>i!==axis);for(let a=0;a<2;a++)for(let c=0;c<2;c++){const size=[.014,.014,.014],pos=[0,0,0];size[axis]=b[axis+3]-b[axis]+.008;pos[axis]=(b[axis]+b[axis+3])/2-.5;pos[other[0]]=b[other[0]+a*3]-.5;pos[other[1]]=b[other[1]+c*3]-.5;const edge=new THREE.Mesh(new THREE.BoxGeometry(...size),edgeMaterial);edge.position.set(...pos);edge.renderOrder=2;outline.add(edge);}}if(isDoor(id)){crack.geometry.dispose();crack.geometry=new THREE.BoxGeometry(b[3]-b[0]+.008,b[4]-b[1]+.008,b[5]-b[2]+.008);crack.geometry.translate((b[0]+b[3])/2-.5,(b[1]+b[4])/2-.5,(b[2]+b[5])/2-.5);}crack.visible=false;return;}
  const occupied=(x,y,z)=>parts.some(b=>x>=b[0]&&x<b[3]&&y>=b[1]&&y<b[4]&&z>=b[2]&&z<b[5]);
  const positions=[],normals=[],uvs=[],indices=[],edges=new Map();
  const dirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
@@ -176,8 +190,8 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  let selectedSlot=Math.max(0,Math.min(8,Number.isInteger(config.player?.selectedSlot)?config.player.selectedSlot:0));
  const blockInfo=id=>BLOCKS.find(b=>b.numericId===itemId(id));
  const iconCache=new Map();
- function cubeMaterials(id){const m=materialIds.get(id);return [mats[m.side],mats[m.side],mats[m.top],mats[m.bottom],mats[m.side],mats[m.side]];}
- function blockIcon(id){if(iconCache.has(id))return iconCache.get(id);if(plant(id)){const img=document.createElement('img');img.src=blockInfo(id).textures.all.href;img.className='hotbar-cube';img.style.imageRendering='pixelated';iconCache.set(id,img);return img;}const b=blockInfo(id),side=(b.textures.side||b.textures.all).href,top=(b.textures.top||b.textures.all).href;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 48 46");if(partial(id)){const project=(x,y,z)=>[24+22*(x-z),23+11*(x+z)-22*y];const face=(points,color)=>{const el=document.createElementNS(svg.namespaceURI,"polygon");el.setAttribute("points",points.map(p=>project(...p).join(",")).join(" "));el.setAttribute("fill",color);el.setAttribute("stroke","#795632");el.setAttribute("stroke-width",".7");svg.append(el);};for(const b of boxes(id===9?11:id)){const [x,y,z,X,Y,Z]=b;face([[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]],"#d0aa70");face([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],"#a77d45");face([[X,y,z],[X,y,Z],[X,Y,Z],[X,Y,z]],"#b99056");}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}const faces=[[top,"matrix(1.375 .6875 -1.375 .6875 24 1)",1],[side,"matrix(1.375 .6875 0 1.375 2 12)",.78],[side,"matrix(1.375 -.6875 0 1.375 24 23)",.94]];for(const [url,transform,brightness] of faces){const img=document.createElementNS(svg.namespaceURI,"image");img.setAttribute("href",url);img.setAttribute("width","16");img.setAttribute("height","16");img.setAttribute("transform",transform);img.style.filter="brightness("+brightness+")";img.style.imageRendering="pixelated";svg.append(img);}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}
+ function cubeMaterials(id){const m=materialIds.get(id);if(id===DOOR)return [mats[m.edge],mats[m.edge],mats[m.edge],mats[m.edge],mats[m.item],mats[m.item]];return [mats[m.side],mats[m.side],mats[m.top],mats[m.bottom],mats[m.side],mats[m.side]];}
+ function blockIcon(id){if(iconCache.has(id))return iconCache.get(id);if(plant(id)||id===DOOR){const img=document.createElement('img');img.src=(id===DOOR?blockInfo(id).textures.item:blockInfo(id).textures.all).href;if(id===DOOR)img.style.objectFit="contain";img.className='hotbar-cube';img.style.imageRendering='pixelated';iconCache.set(id,img);return img;}const b=blockInfo(id),side=(b.textures.side||b.textures.all).href,top=(b.textures.top||b.textures.all).href;const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 48 46");if(partial(id)){const project=(x,y,z)=>[24+22*(x-z),23+11*(x+z)-22*y];const face=(points,color)=>{const el=document.createElementNS(svg.namespaceURI,"polygon");el.setAttribute("points",points.map(p=>project(...p).join(",")).join(" "));el.setAttribute("fill",color);el.setAttribute("stroke","#795632");el.setAttribute("stroke-width",".7");svg.append(el);};for(const b of boxes(id===9?11:id)){const [x,y,z,X,Y,Z]=b;face([[x,Y,z],[X,Y,z],[X,Y,Z],[x,Y,Z]],"#d0aa70");face([[x,y,Z],[X,y,Z],[X,Y,Z],[x,Y,Z]],"#a77d45");face([[X,y,z],[X,y,Z],[X,Y,Z],[X,Y,z]],"#b99056");}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}const faces=[[top,"matrix(1.375 .6875 -1.375 .6875 24 1)",1],[side,"matrix(1.375 .6875 0 1.375 2 12)",.78],[side,"matrix(1.375 -.6875 0 1.375 24 23)",.94]];for(const [url,transform,brightness] of faces){const img=document.createElementNS(svg.namespaceURI,"image");img.setAttribute("href",url);img.setAttribute("width","16");img.setAttribute("height","16");img.setAttribute("transform",transform);img.style.filter="brightness("+brightness+")";img.style.imageRendering="pixelated";svg.append(img);}svg.classList.add("hotbar-cube");iconCache.set(id,svg);return svg;}
  function throwStack(id,count){const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const pos=camera.position.clone().addScaledVector(dir,.55);pos.y-=.45;spawnDrop(pos,id,dir.multiplyScalar(2.1).add(new THREE.Vector3(0,1.2,0)),1.25,count);}
  function dropSelected(){const s=slots[selectedSlot];if(!s)return;const dir=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const pos=camera.position.clone().addScaledVector(dir,.55);pos.y-=.45;spawnDrop(pos,s.id,dir.multiplyScalar(2.1).add(new THREE.Vector3(0,1.2,0)),1.25);if(--s.count===0)slots[selectedSlot]=null;renderHotbar();hand.swing(.22);}
  function renderHotbar(){hotbar.replaceChildren();slots.forEach((s,i)=>{const cell=document.createElement("div");cell.className="hotbar-slot"+(i===selectedSlot?" selected":"");const num=document.createElement("small");num.textContent=i+1;cell.append(num);if(s){cell.append(blockIcon(s.id).cloneNode(true));if(!creative||s.count>1){const count=document.createElement("span");count.textContent=s.count;cell.append(count);}}hotbar.append(cell);});hotbarName.textContent=slots[selectedSlot]?blockInfo(slots[selectedSlot].id).name:"";}
@@ -185,12 +199,45 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  function wheel(e){if(document.pointerLockElement!==canvas||!e.deltaY)return;e.preventDefault();selectSlot(selectedSlot+(e.deltaY>0?1:-1));}
  function collect(id,count=1){let remaining=count;for(const dest of [slots,storage])for(const s of dest){if(s?.id===id&&s.count<64){const n=Math.min(64-s.count,remaining);s.count+=n;remaining-=n;}}for(const dest of [slots,storage])for(let i=0;i<dest.length&&remaining;i++){if(!dest[i]){const n=Math.min(64,remaining);dest[i]={id,count:n};remaining-=n;}}if(remaining!==count){renderHotbar();inventory.refresh();}return count-remaining;}
  renderHotbar();
- function edit(place){if(!target)return;const p=target.p.clone();if(place)p.add(target.n);const {x,y,z}=p;if(!chunkAt(x,z)||y<1||y>=HEIGHT)return;
-  if(place){const s=slots[selectedSlot],existing=blockAt(x,y,z);if(!s||!target.n.lengthSq()||(existing&&!plant(existing)&&!isWater(existing))||(s.id!==WATER&&intersectsPlayer(camera.position,x,y,z))||(!creative&&s.id===WATER))return;if(plant(s.id)&&((blockAt(x,y-1,z)!==1&&blockAt(x,y-1,z)!==2)||plant(blockAt(x,y,z))||plant(blockAt(target.p.x,target.p.y,target.p.z))))return;if(setBlock(x,y,z,s.id===9?stairDirection(yaw)+(target.n.y<0||(target.n.y===0&&target.point&&target.point.y-target.p.y>.5)?4:0):s.id)){hand.swing();character.swing();if(!creative){if(--s.count===0)slots[selectedSlot]=null;renderHotbar();}}}
-  else{const id=blockAt(x,y,z);if(id&&setBlock(x,y,z,0)){if(!isWater(id))burst(p,id);if(!creative&&id!==5&&!plant(id)&&!isWater(id))spawnDrop(p,itemId(id));if(id===4||id===5)leafDecay.changed(x,y,z);}}
+ function edit(place){
+  if(!target)return;const p=target.p.clone();if(place)p.add(target.n);
+  const {x,y,z}=p;if(!chunkAt(x,z)||y<1||y>=HEIGHT)return;
+  if(place){
+   const s=slots[selectedSlot],existing=blockAt(x,y,z);
+   if(!s||!target.n.lengthSq()||(existing&&!plant(existing)&&!isWater(existing))||(!creative&&s.id===WATER))return;
+   let placed=false;
+   if(s.id===DOOR){
+    const changes=planDoorPlace({get:blockAt,x,y,z,yaw,maxY:HEIGHT,
+     replaceable:id=>id===0||plant(id)||isWater(id),
+     supported:id=>!!id&&!plant(id)&&!isWater(id)&&!partial(id)&&id!==5,
+     blocked:doorBlocked});
+    placed=applyDoorChanges(changes);
+   }else{
+    if(s.id!==WATER&&intersectsPlayer(camera.position,x,y,z))return;
+    if(plant(s.id)&&((blockAt(x,y-1,z)!==1&&blockAt(x,y-1,z)!==2)||plant(existing)||plant(blockAt(target.p.x,target.p.y,target.p.z))))return;
+    placed=setBlock(x,y,z,s.id===9?stairDirection(yaw)+(target.n.y<0||(target.n.y===0&&target.point&&target.point.y-target.p.y>.5)?4:0):s.id);
+   }
+   if(placed){hand.swing();character.swing();if(!creative){if(--s.count===0)slots[selectedSlot]=null;renderHotbar();}}
+  }else{
+   const id=blockAt(x,y,z);if(!id)return;
+   if(isDoor(id)){
+    const changes=planDoorRemove({get:blockAt,x,y,z});
+    if(applyDoorChanges(changes)){burst(p,id);if(!creative)spawnDrop(new THREE.Vector3(x,changes[0][1],z),DOOR);}
+    return;
+   }
+   // Removing the supporting block also removes both halves and yields only one door.
+   const above=blockAt(x,y+1,z);
+   const doorChanges=isDoor(above)&&!doorUpper(above)?planDoorRemove({get:blockAt,x,y:y+1,z}):null;
+   const removed=doorChanges?applyDoorChanges([[x,y,z,0],...doorChanges]):setBlock(x,y,z,0);
+   if(removed){
+    if(doorChanges&&!creative)spawnDrop(new THREE.Vector3(x,y+1,z),DOOR);
+    if(!isWater(id))burst(p,id);if(!creative&&id!==5&&!plant(id)&&!isWater(id))spawnDrop(p,itemId(id));
+    if(id===4||id===5)leafDecay.changed(x,y,z);
+   }
+  }
  }
  const leafDecay=createLeafDecay({blockAt,loaded:(x,z)=>!!chunkAt(x,z),remove:(x,y,z)=>{if(setBlock(x,y,z,0))burst(new THREE.Vector3(x,y,z),5);}});
- function mouseDown(e){if(document.pointerLockElement!==canvas)return;if(e.button===0){held=true;breaking=0;pick();if(creative||(target&&plant(blockAt(target.p.x,target.p.y,target.p.z)))){edit(false);hand.swing();}}if(e.button===2){pick();if(target&&blockAt(target.p.x,target.p.y,target.p.z)===7&&!keys.has("ShiftLeft")){inventory.open(true);return;}if(slots[selectedSlot])edit(true);}}
+ function mouseDown(e){if(document.pointerLockElement!==canvas)return;if(e.button===0){held=true;breaking=0;pick();if(creative||(target&&plant(blockAt(target.p.x,target.p.y,target.p.z)))){edit(false);hand.swing();}}if(e.button===2){pick();if(target&&!keys.has("ShiftLeft")&&isDoor(blockAt(target.p.x,target.p.y,target.p.z))){const {x,y,z}=target.p;if(applyDoorChanges(planDoorToggle({get:blockAt,x,y,z,blocked:doorBlocked}))){hand.swing();character.swing();pick();}return;}if(target&&blockAt(target.p.x,target.p.y,target.p.z)===7&&!keys.has("ShiftLeft")){inventory.open(true);return;}if(slots[selectedSlot])edit(true);}}
  function mouseUp(e){if(e.button===0){held=false;breaking=0;crack.visible=false;}}
  function context(e){e.preventDefault();}
  const drawCrack=createBlockCracks(ctx,crackTex);
@@ -317,4 +364,5 @@ export async function prepareGame(canvas, config, onProgress=()=>{}) {
  return {flush,applySettings(){resize();},snapshot(){return {generatorVersion,edits:[],player:{...survivalHUD?.snapshot(),...hungerSystem?.snapshot(),...swimming.snapshot(),position:camera.position.toArray(),yaw,pitch,hotbar:slots.map(s=>s?{...s}:null),inventory:storage.map(s=>s?{...s}:null),selectedSlot}};},resume(){return lock();},start(){active=true;resize();last=performance.now();window.addEventListener("resize",resize);window.addEventListener("keydown",down);window.addEventListener("keyup",up);window.addEventListener("blur",clear);document.addEventListener("mousemove",look);document.addEventListener("pointerlockchange",clear);canvas.addEventListener("click",lock);canvas.addEventListener("mousedown",mouseDown);window.addEventListener("mouseup",mouseUp);canvas.addEventListener("contextmenu",context);canvas.addEventListener("wheel",wheel,{passive:false});scheduleFrame();},dispose(){streamStopped=true;db.close();active=false;cancelAnimationFrame(raf);clearTimeout(frameTimer);if(document.pointerLockElement===canvas)document.exitPointerLock();window.removeEventListener("resize",resize);window.removeEventListener("keydown",down);window.removeEventListener("keyup",up);window.removeEventListener("blur",clear);document.removeEventListener("mousemove",look);document.removeEventListener("pointerlockchange",clear);canvas.removeEventListener("click",lock);canvas.removeEventListener("mousedown",mouseDown);window.removeEventListener("mouseup",mouseUp);canvas.removeEventListener("contextmenu",context);canvas.removeEventListener("wheel",wheel);damageAnimation?.cancel();damageFlash.remove();swimming.dispose();survivalHUD?.dispose();inventory.dispose();itemDrops.dispose();hand.dispose();character.dispose();edgeMaterial.dispose();crack.material.dispose();crackTex.dispose();for(const d of debris){scene.remove(d.mesh);d.mesh.material.dispose();}debris.length=0;debrisGeometry.dispose();scene.traverse(o=>o.geometry?.dispose());for(const m of mats){m.map.dispose();m.dispose();}renderer.dispose();}};
  }catch(error){db?.close();renderer.dispose();throw error;}
 }
+
 

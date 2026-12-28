@@ -1,6 +1,7 @@
+import {isDoor,doorUpper,doorPanelFace,doorPanelUV} from "./World/Door.js?v=120";
 import {WATER,LAKE_LEVEL,isWater,waterSurface} from "./World/Water.js?v=119";
 import {plant,decorateGrass,plantMesh} from "./World/Vegetation.js?v=112";
-import {partial,boxes} from "./World/BlockShapes.js?v=105";
+import {partial,boxes} from "./World/BlockShapes.js?v=120";
 // Deterministic voxel terrain. Coordinates are chunk-local only in storage.
 export const SIZE=16, HEIGHT=128;
 export const AIR=0, GRASS=1, DIRT=2, STONE=3;
@@ -119,6 +120,21 @@ export function meshChunk(voxels,neighbor,materialFor){
    }continue;
   }
   if(plant(id)){plantMesh(id,x,y,z,materialFor,groups);continue;}
+  if(isDoor(id)){
+   const b=boxes(id)[0];
+   for(const [normal,verts] of faces){
+    const dy=normal[1];
+    if(dy===1&&!doorUpper(id)&&get(x,y+1,z)===id+8||dy===-1&&doorUpper(id)&&get(x,y-1,z)===id-8)continue;
+    const panel=doorPanelFace(id,normal),mat=materialFor(id,dy,normal),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]},base=g.p.length/3;
+    for(const v of verts){
+     const u=b[0]+v[0]*(b[3]-b[0]),h=b[1]+v[1]*(b[4]-b[1]),w=b[2]+v[2]*(b[5]-b[2]);
+     g.p.push(x+u,y+h,z+w);g.n.push(...normal);
+     if(panel)g.uv.push(...doorPanelUV(id,u,h,w));
+    }
+    if(!panel)g.uv.push(0,0,1,0,1,1,0,1);
+    g.i.push(base,base+1,base+2,base,base+2,base+3);groups.set(mat,g);
+   }continue;
+  }
   if(partial(id)){for(const b of boxes(id,(dx,dz)=>neighbor(x+dx,y,z+dz)))for(const [normal,verts] of faces){const mat=materialFor(id,normal[1]),g=groups.get(mat)||{p:[],n:[],uv:[],i:[]},base=g.p.length/3;for(const v of verts){g.p.push(x+b[0]+v[0]*(b[3]-b[0]),y+b[1]+v[1]*(b[4]-b[1]),z+b[2]+v[2]*(b[5]-b[2]));g.n.push(...normal);}g.uv.push(0,0,1,0,1,1,0,1);g.i.push(base,base+1,base+2,base,base+2,base+3);groups.set(mat,g);}continue;}
   for(const [normal,verts] of faces){
    const [dx,dy,dz]=normal,xx=x+dx,yy=y+dy,zz=z+dz;
@@ -174,4 +190,5 @@ export function raycast(origin,dir,solid,max=5){
  }
  return null;
 }
+
 

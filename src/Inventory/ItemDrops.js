@@ -1,8 +1,9 @@
-import {partial,boxes} from "../World/BlockShapes.js?v=105";
+import {DOOR} from "../World/Door.js?v=120";
+import {partial,boxes} from "../World/BlockShapes.js?v=120";
 export function createItemDrops({THREE,scene,camera,cubeMaterials,chunkAt,solid,collect,EYE}){
  const drops=[],dropGeometry=new THREE.BoxGeometry(.27,.27,.27);
  const shapeGeometries=new Map();
- function geometryParts(id){if(!partial(id))return [dropGeometry];if(!shapeGeometries.has(id)){shapeGeometries.set(id,boxes(id).map(([x,y,z,X,Y,Z])=>{const g=new THREE.BoxGeometry((X-x)*.27,(Y-y)*.27,(Z-z)*.27);g.translate(((x+X)/2-.5)*.27,((y+Y)/2-.5)*.27,((z+Z)/2-.5)*.27);return g;}));}return shapeGeometries.get(id);}
+ function geometryParts(id){if(!partial(id))return [dropGeometry];if(id===DOOR){if(!shapeGeometries.has(id))shapeGeometries.set(id,[new THREE.BoxGeometry(.20,.40,.0375)]);return shapeGeometries.get(id);}if(!shapeGeometries.has(id)){shapeGeometries.set(id,boxes(id).map(([x,y,z,X,Y,Z])=>{const g=new THREE.BoxGeometry((X-x)*.27,(Y-y)*.27,(Z-z)*.27);g.translate(((x+X)/2-.5)*.27,((y+Y)/2-.5)*.27,((z+Z)/2-.5)*.27);return g;}));}return shapeGeometries.get(id);}
  function visuals(d){const n=d.count===1?1:d.count<=16?2:d.count<=32?3:d.count<=48?4:5;d.mesh.clear();for(let i=0;i<n;i++){const m=new THREE.Group();for(const geometry of geometryParts(d.id))m.add(new THREE.Mesh(geometry,cubeMaterials(d.id)));m.position.set(i===0?0:Math.cos(i*2.4)*.085,i*.035,i===0?0:Math.sin(i*2.4)*.085);m.rotation.y=i*.32;d.mesh.add(m);}}
  function spawnDrop(p,id,velocity=null,delay=.45,count=1){const mesh=new THREE.Group();const pos=velocity?p.clone():p.clone().addScalar(.5);mesh.position.copy(pos);scene.add(mesh);const d={id,count,mesh,pos,velocity:velocity||new THREE.Vector3(0,1.6,0),age:0,delay,rest:false,picking:false};visuals(d);drops.push(d);}
  function updateDrops(dt){const p=camera.position;for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.age+=dt;
@@ -16,3 +17,4 @@ export function createItemDrops({THREE,scene,camera,cubeMaterials,chunkAt,solid,
 
  return {spawnDrop,updateDrops,dispose(){for(const d of drops)scene.remove(d.mesh);drops.length=0;dropGeometry.dispose();for(const parts of shapeGeometries.values())for(const geometry of parts)geometry.dispose();shapeGeometries.clear();}};
 }
+

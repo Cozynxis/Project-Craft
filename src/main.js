@@ -261,7 +261,7 @@ async function beginWorldLoading(name){
  try{
   await animate(0,10,250,"Initializing world...");
   await Promise.all([preloadWorldAssets(),animate(10,30,500,"Loading assets...")]);
-  const {prepareGame}=await import("./game.js?v=119");$("#world-loading-note").textContent="Generating and restoring voxel chunks";
+  const {prepareGame}=await import("./game.js?v=120");$("#world-loading-note").textContent="Generating and restoring voxel chunks";
   activeGame=await prepareGame($("#game-canvas"),currentWorld,p=>progress(30+p*65,"Generating terrain..."));
   await animate(95,100,250,"Preparing spawn...");
   saveCurrent(); // Register the world before gameplay can create chunk edits.
@@ -313,4 +313,5 @@ $("#settings-done").onclick=()=>{$("#global-settings").hidden=true;};$("#setting
 // Suppress browser menus and shortcuts when the browser permits cancellation.
 document.addEventListener("contextmenu",e=>e.preventDefault(),true);
 window.addEventListener("keydown",e=>{if(e.code==="F12"||(e.ctrlKey&&e.shiftKey&&["KeyI","KeyJ","KeyC"].includes(e.code))||(e.metaKey&&e.altKey&&["KeyI","KeyJ","KeyC"].includes(e.code))){e.preventDefault();e.stopPropagation();}},true);
+
 
